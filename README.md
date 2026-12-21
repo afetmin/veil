@@ -45,8 +45,8 @@ veil/
 │   └── veil-win/               # Windows 原生客户端（纯 Rust + Win32 / GDI+ / DWM / DXVA2）
 ├── macos/                      # macOS 原生客户端（SwiftPM + AppKit + SwiftUI）
 ├── scripts/
-│   └── build-macos.sh          # 一键编译并打包 dist/Veil.app
-└── .github/workflows/build.yml # 自动构建 macOS (.zip) 与 Windows (.exe)
+│   └── build-macos.sh          # 一键编译并打包 macOS arm64 / x64 .dmg
+└── .github/workflows/build.yml # 自动构建并发布 macOS (arm64/x64 .dmg) 与 Windows (.exe)
 ```
 
 ---

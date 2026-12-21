@@ -23,16 +23,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
       - name: Run Rust tests
         run: cargo test --workspace
-      - name: Build Veil.app
-        run: chmod +x scripts/build-macos.sh && ./scripts/build-macos.sh
-      - name: Package zip
-        run: ditto -c -k --sequesterRsrc --keepParent dist/Veil.app dist/Veil-macOS.zip
+      - name: Build macOS Apple Silicon & Intel DMGs
+        run: chmod +x scripts/build-macos.sh && ./scripts/build-macos.sh all
       - uses: actions/upload-artifact@v4
         with:
-          name: Veil-macOS
-          path: dist/Veil-macOS.zip
+          name: Veil-macOS-Apple-Silicon
+          path: dist/Veil-macOS-Apple-Silicon.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Veil-macOS-Intel
+          path: dist/Veil-macOS-Intel.dmg
 
   build-windows:
     runs-on: windows-latest
@@ -75,8 +79,9 @@ jobs:
             "## Veil — 极轻量跨平台一键息屏与防窥工具" \
             "" \
             "### 下载说明" \
-            "- **macOS (macOS 14+)**：下载 \`Veil-macOS.zip\`，解压后将 \`Veil.app\` 拖入「应用程序」文件夹即可运行。" \
-            "- **Windows (Windows 10/11 x64)**：下载 \`Veil-Windows-x64.exe\`，双击直接运行（单文件绿色版，无需安装）。" \
+            "- **macOS（苹果芯片 / M 系列）**：下载 \`Veil-macOS-Apple-Silicon.dmg\`，双击打开并将 \`Veil.app\` 拖入 \`Applications\` 即可。" \
+            "- **macOS（英特尔芯片 / Intel）**：下载 \`Veil-macOS-Intel.dmg\`，双击打开并将 \`Veil.app\` 拖入 \`Applications\` 即可。" \
+            "- **Windows（64位绿色版）**：下载 \`Veil-Windows-x64.exe\`，双击直接运行，无需安装。" \
             "" \
             "### 核心特性" \
             "- **全黑息屏 / 伪装屏保**：一键黑屏或显示自定义壁纸/极简时钟/纯色待机画面，同时 AI Agent 与远程工具照常看清并操作。" \
