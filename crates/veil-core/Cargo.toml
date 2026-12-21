@@ -1,6 +1,6 @@
 [package]
 name = "veil-core"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Shared cross-platform core for Veil (config, state machine, crash recovery, Agent runtime metadata)"
 
