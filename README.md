@@ -1,59 +1,73 @@
 # Veil
 
-极轻量、跨平台（macOS & Windows）的原生屏幕隐身与一键黑屏工具，专为 **AI Agent Computer Use / 自动化测试 / 远程操控防窥** 设计。
+**English** | [简体中文](./README_zh.md)
 
-旁人看到的是**纯黑屏或自定义壁纸/时钟**，而 AI Agent 依然可以正常截屏、点击和输入；同时仅响应**真人物理按键**亮屏，彻底过滤 Agent 的模拟打字事件。
+An ultra-lightweight, cross-platform (macOS & Windows) native screen blackout and stealth privacy veil built for **AI Agent Computer Use, automated testing, and remote-control privacy**.
 
----
-
-## 核心特性
-
-1. **一键黑屏 / 恢复**
-   * 全局自定义快捷键（macOS 默认 `⌃⌥⌘B`，Windows 默认 `Ctrl+Alt+Shift+B`）。
-2. **多显示器精准选择**
-   * 自动识别所有连接的显示器与相对拓扑位置，支持「全部屏幕」或点选任意单个/多个屏幕独立遮挡。
-3. **仅键盘亮屏（不响应鼠标）+ 过滤 Agent 注入按键**
-   * **仅指定快捷键亮屏**：零额外权限，按开关快捷键或专用亮屏快捷键恢复。
-   * **按任意物理键亮屏**：
-     * macOS 使用 `IOHIDManager` 直接监听物理键盘硬件设备，天然忽略 Agent 通过 `CGEventPost` 注入的虚拟按键。
-     * Windows 使用 `WH_KEYBOARD_LL` 低级钩子严格过滤 `LLKHF_INJECTED` / `LLKHF_LOWER_IL_INJECTED`，天然忽略 Agent 通过 `SendInput` 注入的按键。
-   * **防锁死兜底**：无论如何配置，连续按 3 次物理 `Esc` 强制恢复；硬件 Gamma/DDC 状态写入 `recovery.json`，进程异常退出重启自动恢复。
-4. **双模式与极小包体**
-   * 共享零依赖 Rust 核心（`veil-core`）+ 双端 100% 原生界面（零 Electron / 零 WebView / 零 Chromium）：
-     * **macOS**：Swift + AppKit + SwiftUI + `libveil_core.a`，打包后 `.app` 仅约 **1~2 MB**。
-     * **Windows**：纯 Rust + Win32 / GDI+ / DWM / DXVA2，单文件 `.exe` 仅约 **0.5~1 MB**。
+Bystanders see a **pure black screen or a custom wallpaper/clock**, while AI Agents can still capture screenshots, click, and type normally. Meanwhile, only **physical keyboard presses from a human** wake the screen—completely filtering out synthetic keystrokes injected by Agents.
 
 ---
 
-## 双平台底层原理
+## Download
 
-| 平台 | 模式 | 实现机制 | Agent 截图 & 鼠键穿透 |
+Download prebuilt binaries from [GitHub Releases](https://github.com/afetmin/veil/releases/latest):
+
+* **macOS (Apple Silicon / M-series)**: `Veil-macOS-Apple-Silicon.dmg` — open and drag `Veil.app` into `Applications`.
+* **macOS (Intel)**: `Veil-macOS-Intel.dmg` — open and drag `Veil.app` into `Applications`.
+* **Windows (64-bit portable)**: `Veil-Windows-x64.exe` — run directly, no installation required.
+
+---
+
+## Core Features
+
+1. **One-Key Blackout / Restore**
+   * Global customizable hotkey (macOS default: `⌃⌥⌘B`, Windows default: `Ctrl+Alt+Shift+B`).
+2. **Per-Display Selection**
+   * Automatically detects all connected displays and their relative layout; shield all screens or pick any individual display(s) independently.
+3. **Keyboard-Only Wake (Ignores Mouse) + Filters Agent-Injected Keys**
+   * **Wake by Hotkey Only**: Zero extra permissions; restore using the toggle hotkey or a dedicated wake hotkey.
+   * **Wake on Any Physical Key**:
+     * **macOS** listens directly to physical keyboard hardware via `IOHIDManager`, naturally ignoring virtual keystrokes injected by Agents via `CGEventPost`.
+     * **Windows** uses a `WH_KEYBOARD_LL` low-level hook that strictly filters out `LLKHF_INJECTED` and `LLKHF_LOWER_IL_INJECTED`, naturally ignoring keystrokes injected via `SendInput`.
+   * **Anti-Lockout Safeguards**: Regardless of configuration, pressing the physical `Esc` key 3 times in a row forces an immediate restore; hardware Gamma/DDC state is persisted to `recovery.json` and automatically restored if the process exits unexpectedly.
+4. **Dual Modes & Tiny Footprint**
+   * Shared zero-dependency Rust core (`veil-core`) + 100% native UI on both platforms (no Electron, no WebView, no Chromium):
+     * **macOS**: Swift + AppKit + SwiftUI + `libveil_core.a` — bundled `.app` is only **~1–2 MB**.
+     * **Windows**: Pure Rust + Win32 / GDI+ / DWM / DXVA2 — single `.exe` is only **~0.5–1 MB**.
+
+---
+
+## How It Works Under the Hood
+
+| Platform | Mode | Mechanism | Agent Capture & Input Pass-Through |
 |---|---|---|---|
-| **macOS** | **纯黑模式** | 通过 `CGSetDisplayTransferByTable` 将显示器硬件 Gamma LUT 归零（可选同时通过 `DisplayServices` 将内建屏背光调至 0），不创建遮罩窗口 | **100% 零改造透明**（作用于硬件输出 Scanout 阶段，位于所有截图/VNC API 之后；物理屏幕含光标全黑，系统帧缓冲与 Agent 操控完全不受影响） |
-| **macOS** | **隐身模式（壁纸/时钟/纯色）** | 无边框穿透 `NSPanel`（`.nonactivatingPanel` + `ignoresMouseEvents = true` + `sharingType = .none`） | 鼠键 100% 穿透；注意 macOS 15+ 的 `ScreenCaptureKit` 会忽略 `sharingType = .none`，需自动截屏请使用**纯黑模式** |
-| **Windows** | **纯黑模式 / 隐身模式** | 无边框穿透置顶窗（`WS_EX_LAYERED \| WS_EX_TRANSPARENT \| WS_EX_NOACTIVATE \| WS_EX_TOPMOST`）+ `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` + GDI+ 渲染 + 可选 DXVA2 DDC 背光归零 | **纯黑与自定义壁纸均 100% 对截屏/远程隐身**，且 `SendInput` 鼠键穿透 |
+| **macOS** | **Pure Black Mode** | Zeroes out the display hardware Gamma LUT via `CGSetDisplayTransferByTable` (optionally also sets built-in display backlight to 0 via `DisplayServices`), without creating any overlay window | **100% zero-config transparent** (operates at the hardware scanout stage after all screen-capture / VNC APIs; the physical screen—including the cursor—is completely black while the framebuffer and Agent control remain untouched) |
+| **macOS** | **Stealth Mode (Wallpaper / Clock / Solid Color)** | Borderless click-through `NSPanel` (`.nonactivatingPanel` + `ignoresMouseEvents = true` + `sharingType = .none`) | 100% mouse & keyboard pass-through; note that `ScreenCaptureKit` on macOS 15+ ignores `sharingType = .none`, so use **Pure Black Mode** when automated screenshots are needed |
+| **Windows** | **Pure Black / Stealth Mode** | Borderless topmost click-through window (`WS_EX_LAYERED \| WS_EX_TRANSPARENT \| WS_EX_NOACTIVATE \| WS_EX_TOPMOST`) + `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` + GDI+ rendering + optional DXVA2 DDC backlight zeroing | **Both Pure Black and custom wallpaper modes are 100% invisible** to screen capture / remote desktop, with full `SendInput` mouse & keyboard pass-through |
 
 ---
 
-## 目录结构
+## Project Structure
 
 ```text
 veil/
 ├── Cargo.toml                  # Rust Workspace (opt-level="z", LTO, strip)
+├── README.md                   # English README
+├── README_zh.md                # Simplified Chinese README
 ├── crates/
-│   ├── veil-core/              # 共享 Rust 核心（配置、状态机、崩溃恢复、C-ABI）
-│   └── veil-win/               # Windows 原生客户端（纯 Rust + Win32 / GDI+ / DWM / DXVA2）
-├── macos/                      # macOS 原生客户端（SwiftPM + AppKit + SwiftUI）
+│   ├── veil-core/              # Shared Rust core (config, state machine, crash recovery, C-ABI)
+│   └── veil-win/               # Native Windows client (pure Rust + Win32 / GDI+ / DWM / DXVA2)
+├── macos/                      # Native macOS client (SwiftPM + AppKit + SwiftUI)
 ├── scripts/
-│   └── build-macos.sh          # 一键编译并打包 macOS arm64 / x64 .dmg
-└── .github/workflows/build.yml # 自动构建并发布 macOS (arm64/x64 .dmg) 与 Windows (.exe)
+│   └── build-macos.sh          # One-command build & packaging for macOS arm64 / x64 .dmg
+└── .github/workflows/build.yml # CI/CD for building & releasing macOS (arm64/x64 .dmg) & Windows (.exe)
 ```
 
 ---
 
-## 构建方式
+## Building from Source
 
-### macOS（需 Rust + Xcode / Swift 工具链，macOS 14+）
+### macOS (requires Rust + Xcode / Swift toolchain, macOS 14+)
 
 ```bash
 chmod +x scripts/build-macos.sh
@@ -61,14 +75,14 @@ chmod +x scripts/build-macos.sh
 open dist/Veil.app
 ```
 
-### Windows（需 Rust MSVC 工具链，Windows 10 2004+ / Windows 11）
+### Windows (requires Rust MSVC toolchain, Windows 10 2004+ / Windows 11)
 
 ```powershell
 cargo build -p veil-win --release
 .\target\release\veil.exe
 ```
 
-### 运行单元测试
+### Run Unit Tests
 
 ```bash
 cargo test --workspace
@@ -76,7 +90,7 @@ cargo test --workspace
 
 ---
 
-## 使用提示
+## Usage Tips
 
-* **macOS**：配合 AI Agent / Computer Use 或自动化截图测试时，请使用默认的**纯黑模式**（硬件 Gamma 归零，不创建遮罩窗口，所有截图与远程软件均可直接看到真实桌面）。在 macOS 15+ 上，**隐身模式（壁纸/时钟）**虽然支持鼠键穿透，但系统的 `ScreenCaptureKit` 会截到壁纸层。
-* **Windows**：**纯黑模式**与**隐身模式**均通过 `WDA_EXCLUDEFROMCAPTURE` 对截屏和远程桌面原生隐身，两种模式都可直接配合 Agent 截图使用，无需任何额外配置。
+* **macOS**: When using Veil with AI Agents / Computer Use or automated screenshot testing, use the default **Pure Black Mode** (hardware Gamma zeroing with no overlay window—all screen-capture APIs and remote desktop tools see the real desktop directly). On macOS 15+, **Stealth Mode (Wallpaper / Clock)** still passes mouse and keyboard events through, but `ScreenCaptureKit` will capture the wallpaper layer.
+* **Windows**: Both **Pure Black Mode** and **Stealth Mode** use `WDA_EXCLUDEFROMCAPTURE` to stay natively invisible to screen capture and remote desktop—either mode works out of the box with Agent screenshots with no extra configuration.

@@ -76,7 +76,22 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           printf '%s\n' \
-            "## Veil — 极轻量跨平台一键息屏与防窥工具" \
+            "## Veil — Ultra-Lightweight Cross-Platform Screen Blackout & Stealth Privacy Veil" \
+            "" \
+            "### Downloads" \
+            "- **macOS (Apple Silicon / M-series)**: Download \`Veil-macOS-Apple-Silicon.dmg\`, open it, and drag \`Veil.app\` into \`Applications\`." \
+            "- **macOS (Intel)**: Download \`Veil-macOS-Intel.dmg\`, open it, and drag \`Veil.app\` into \`Applications\`." \
+            "- **Windows (64-bit portable)**: Download \`Veil-Windows-x64.exe\` and run directly—no installation required." \
+            "" \
+            "### Highlights" \
+            "- **Pure Black / Stealth Screensaver**: Instantly black out your display or show a custom wallpaper, minimal clock, or solid color while AI Agents and remote tools keep seeing and controlling your desktop." \
+            "- **Per-Display Selection**: Visual display layout picker to shield all monitors or any specific display(s) independently." \
+            "- **Keyboard-Only Wake + Filters Agent Input**: Moving the mouse will not accidentally wake the screen; wake via hotkey or any physical keypress (automatically ignores synthetic input from AI Agents)." \
+            "- **Anti-Lockout Safeguards**: Press physical \`Esc\` 3 times at any time to force restore; unexpected exits automatically restore display brightness on restart." \
+            "" \
+            "---" \
+            "" \
+            "## Veil — 极轻量跨平台一键黑屏与防窥工具" \
             "" \
             "### 下载说明" \
             "- **macOS（苹果芯片 / M 系列）**：下载 \`Veil-macOS-Apple-Silicon.dmg\`，双击打开并将 \`Veil.app\` 拖入 \`Applications\` 即可。" \
