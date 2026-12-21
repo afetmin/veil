@@ -725,7 +725,6 @@ private struct StealthAppearancePane: View {
 private struct WakeAndSafetyPane: View {
     @ObservedObject var controller: VeilController
     @State private var showAdvanced = false
-    @State private var copiedRuntimePath = false
     @State private var showResetConfirm = false
 
     var body: some View {
@@ -877,35 +876,6 @@ private struct WakeAndSafetyPane: View {
 
             Section {
                 DisclosureGroup(isExpanded: $showAdvanced) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("AI 截图排除信息（仅伪装屏保需要）")
-                            .font(.callout.weight(.medium))
-                        Text("使用「全黑息屏」时 AI 可直接截屏，无需任何配置。若在「伪装屏保」下开发自定义 AI 截图工具，可读取以下状态文件中的窗口 ID 将伪装层排除：")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-
-                        HStack(spacing: 8) {
-                            Text(controller.runtimePath)
-                                .font(.system(size: 11, design: .monospaced))
-                                .foregroundStyle(.secondary)
-                                .textSelection(.enabled)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                            Spacer()
-                            Button(copiedRuntimePath ? "已复制" : "复制路径") {
-                                let pb = NSPasteboard.general
-                                pb.clearContents()
-                                pb.setString(controller.runtimePath, forType: .string)
-                                copiedRuntimePath = true
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                                    copiedRuntimePath = false
-                                }
-                            }
-                            .controlSize(.small)
-                        }
-                    }
-                    .padding(.vertical, 4)
-
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("配置文件")
@@ -938,9 +908,9 @@ private struct WakeAndSafetyPane: View {
                     }
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("开发者与高级选项")
+                        Text("高级选项")
                             .fontWeight(.medium)
-                        Text("配置文件路径、AI 工具联调与重置设置（日常使用无需关注）")
+                        Text("配置文件路径与重置设置（日常使用无需关注）")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

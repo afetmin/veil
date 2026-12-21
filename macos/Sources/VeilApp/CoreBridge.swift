@@ -17,7 +17,7 @@ enum VeilMode: String, Codable, CaseIterable, Identifiable {
     var shortDescription: String {
         switch self {
         case .pureBlack: return "屏幕像关机一样全黑，AI 和远程软件照常看清并操作。"
-        case .stealth: return "显示壁纸、时钟或纯色待机画面，你的操作和后台 AI 不受影响。"
+        case .stealth: return "显示壁纸、时钟或纯色待机画面，鼠键穿透不干扰后台任务（macOS 15+ 需自动截图请用全黑息屏）。"
         }
     }
 

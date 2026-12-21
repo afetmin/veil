@@ -29,8 +29,8 @@
 
 | 平台 | 模式 | 实现机制 | Agent 截图 & 鼠键穿透 |
 |---|---|---|---|
-| **macOS** | **纯黑模式（Umbra 原理）** | `CGSetDisplayTransferByTable` 硬件 Gamma LUT 归零 + 可选内建背光归零 | **100% 零改造透明**（Scanout 阶段生效，位于所有截图/VNC API 之后，光标一并变黑） |
-| **macOS** | **隐身模式（壁纸/时钟/纯色）** | 无边框穿透 `NSPanel`（`.nonactivatingPanel` + `ignoresMouseEvents = true` + `sharingType = .none`） | 鼠键 100% 穿透；实时写入 `CGWindowID` 至 `~/.config/veil/runtime.json` 供 macOS 15+ `ScreenCaptureKit` 排除 |
+| **macOS** | **纯黑模式** | 通过 `CGSetDisplayTransferByTable` 将显示器硬件 Gamma LUT 归零（可选同时通过 `DisplayServices` 将内建屏背光调至 0），不创建遮罩窗口 | **100% 零改造透明**（作用于硬件输出 Scanout 阶段，位于所有截图/VNC API 之后；物理屏幕含光标全黑，系统帧缓冲与 Agent 操控完全不受影响） |
+| **macOS** | **隐身模式（壁纸/时钟/纯色）** | 无边框穿透 `NSPanel`（`.nonactivatingPanel` + `ignoresMouseEvents = true` + `sharingType = .none`） | 鼠键 100% 穿透；注意 macOS 15+ 的 `ScreenCaptureKit` 会忽略 `sharingType = .none`，需自动截屏请使用**纯黑模式** |
 | **Windows** | **纯黑模式 / 隐身模式** | 无边框穿透置顶窗（`WS_EX_LAYERED \| WS_EX_TRANSPARENT \| WS_EX_NOACTIVATE \| WS_EX_TOPMOST`）+ `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` + GDI+ 渲染 + 可选 DXVA2 DDC 背光归零 | **纯黑与自定义壁纸均 100% 对截屏/远程隐身**，且 `SendInput` 鼠键穿透 |
 
 ---
@@ -41,7 +41,7 @@
 veil/
 ├── Cargo.toml                  # Rust Workspace (opt-level="z", LTO, strip)
 ├── crates/
-│   ├── veil-core/              # 共享 Rust 核心（配置、状态机、崩溃恢复、runtime.json、C-ABI）
+│   ├── veil-core/              # 共享 Rust 核心（配置、状态机、崩溃恢复、C-ABI）
 │   └── veil-win/               # Windows 原生客户端（纯 Rust + Win32 / GDI+ / DWM / DXVA2）
 ├── macos/                      # macOS 原生客户端（SwiftPM + AppKit + SwiftUI）
 ├── scripts/
@@ -76,28 +76,7 @@ cargo test --workspace
 
 ---
 
-## Agent 集成指南（macOS 15+ 隐身壁纸模式）
+## 使用提示
 
-在 macOS 上：
-* 使用 **纯黑模式** 时，任何 Agent 与远程软件都无需任何额外配置即可直接截取真实桌面。
-* 使用 **隐身模式（自定义壁纸）** 时，因为 macOS 15+ 的 `ScreenCaptureKit` 会忽略旧的 `NSWindow.sharingType = .none`，Veil 会实时把当前遮罩窗口的 `CGWindowID` 导出到 `~/.config/veil/runtime.json`：
-
-```json
-{
-  "active": true,
-  "mode": "stealth",
-  "overlay_window_ids": [4091, 4092],
-  "pid": 12345,
-  "updated_at_ms": 1766323200000,
-  "veiled_display_ids": [1]
-}
-```
-
-你的 Agent 截图模块只需在构造 `SCContentFilter` 时排除这些窗口 ID 即可穿透壁纸看到真实桌面：
-
-```swift
-// Swift ScreenCaptureKit 示例
-let state = try JSONDecoder().decode(VeilRuntime.self, from: Data(contentsOf: runtimeURL))
-let excluded = shareableContent.windows.filter { state.overlay_window_ids.contains($0.windowID) }
-let filter = SCContentFilter(display: display, excludingWindows: excluded)
-```
+* **macOS**：配合 AI Agent / Computer Use 或自动化截图测试时，请使用默认的**纯黑模式**（硬件 Gamma 归零，不创建遮罩窗口，所有截图与远程软件均可直接看到真实桌面）。在 macOS 15+ 上，**隐身模式（壁纸/时钟）**虽然支持鼠键穿透，但系统的 `ScreenCaptureKit` 会截到壁纸层。
+* **Windows**：**纯黑模式**与**隐身模式**均通过 `WDA_EXCLUDEFROMCAPTURE` 对截屏和远程桌面原生隐身，两种模式都可直接配合 Agent 截图使用，无需任何额外配置。
