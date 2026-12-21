@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Veil — 屏幕熄灭，AI 照常运行</title>
+  <meta name="description" content="极轻量跨平台原生一键黑屏工具。旁人见纯黑屏幕，AI Agent 依然照常截屏、点击与输入。">
+  <meta name="theme-color" content="#07080b">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2307080b'/%3E%3Cpath d='M7 10.5L16 23.5L25 10.5' stroke='%23f2f4f8' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Cline x1='7' y1='16' x2='25' y2='16' stroke='%23f59e0b' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body data-veiled="false">
+  <!-- Minimal Topbar -->
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="Veil">
+      <svg viewBox="0 0 28 28" width="22" height="22" fill="none" aria-hidden="true">
+        <rect x="2" y="2" width="24" height="24" rx="6.5" stroke="currentColor" stroke-width="1.5" stroke-opacity="0.28"/>
+        <path d="M7.5 9.2L14 19.6L20.5 9.2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="6.5" y1="14.2" x2="21.5" y2="14.2" stroke="var(--accent-amber)" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+      <span class="brand-name">Veil</span>
+    </a>
+
+    <div class="topbar-right">
+      <button class="lang-switch" id="lang-toggle" type="button" aria-label="Switch language">
+        <span class="is-active" data-lang="zh">中文</span>
+        <span data-lang="en">EN</span>
+      </button>
+      <a class="icon-link" href="https://github.com/afetmin/veil" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
+          <path d="M12 2C6.477 2 2 6.526 2 12.106c0 4.464 2.865 8.25 6.839 9.586.5.093.682-.219.682-.486 0-.24-.009-.876-.014-1.72-2.782.61-3.369-1.355-3.369-1.355-.455-1.167-1.11-1.478-1.11-1.478-.908-.628.069-.615.069-.615 1.003.071 1.531 1.042 1.531 1.042.892 1.545 2.341 1.099 2.91.84.091-.654.349-1.099.636-1.352-2.22-.255-4.555-1.123-4.555-5.002 0-1.105.39-2.008 1.029-2.716-.103-.256-.446-1.285.098-2.679 0 0 .84-.272 2.75 1.037A9.49 9.49 0 0 1 12 6.844c.85.004 1.705.116 2.504.341 1.909-1.309 2.747-1.037 2.747-1.037.546 1.394.202 2.423.1 2.679.64.708 1.028 1.611 1.028 2.716 0 3.889-2.339 4.744-4.566 4.994.359.313.678.93.678 1.874 0 1.353-.012 2.444-.012 2.776 0 .27.18.584.688.485C19.138 20.352 22 16.568 22 12.106 22 6.526 17.523 2 12 2Z"/>
+        </svg>
+        <span>GitHub</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- Single-Viewport Centered Stage -->
+  <main class="stage-main" id="top">
+    <div class="ambient-halo" aria-hidden="true"></div>
+
+    <div class="stage-inner">
+      <div class="hero-copy">
+        <h1 class="hero-title" data-i18n="title">屏幕熄灭，AI 照常运行。</h1>
+        <p class="hero-sub" data-i18n="subtitle">
+          旁人看到的是纯黑屏幕，而 AI Agent 依然在后台正常截屏、点击与输入。
+        </p>
+      </div>
+
+      <!-- Pure Centered Monitor Simulation (Zero Config Clutter) -->
+      <section class="monitor-showcase" aria-label="Interactive Screen Blackout Simulator">
+        <div class="monitor-frame">
+          <div class="bezel-camera" aria-hidden="true"></div>
+
+          <div class="monitor-glass" id="monitor-glass" role="button" tabindex="0" aria-label="点击模拟黑屏或恢复亮屏">
+            <!-- LAYER 1: Live OS Desktop with Autonomous AI Agent -->
+            <div class="framebuffer">
+              <div class="fb-bar">
+                <div class="fb-bar-l">
+                  <span class="fb-logo-dot"></span>
+                  <strong>Cursor</strong>
+                  <span class="fb-hide-sm">File</span>
+                  <span class="fb-hide-sm">Edit</span>
+                  <span class="fb-hide-sm">Terminal</span>
+                </div>
+                <div class="fb-bar-r">
+                  <span class="fb-agent-chip">
+                    <i class="live-dot"></i>
+                    <span>AI Agent</span>
+                  </span>
+                  <span class="fb-clock" data-live-clock>21:42</span>
+                </div>
+              </div>
+
+              <div class="fb-canvas">
+                <div class="win win-code">
+                  <div class="win-head">
+                    <span class="win-dots"><i></i><i></i><i></i></span>
+                    <span class="win-title">crates/veil-core/src/state.rs</span>
+                  </div>
+                  <div class="code-body" id="sim-code-pane">
+                    <div class="cl"><span class="ln">178</span><span class="cm">// Emergency triple-Esc safety valve</span></div>
+                    <div class="cl"><span class="ln">179</span><span class="kw">pub fn</span> <span class="fn">register_escape_press</span>(&amp;<span class="kw">mut self</span>, ts: <span class="ty">u64</span>) -&gt; <span class="ty">bool</span> {</div>
+                    <div class="cl is-hl"><span class="ln">180</span>  <span class="kw">const</span> WINDOW_MS: <span class="ty">u64</span> = <span class="num">1200</span>;</div>
+                    <div class="cl"><span class="ln">181</span>  <span class="kw">self</span>.escape_timestamps.retain(|&amp;t| ts - t &lt;= WINDOW_MS);</div>
+                    <div class="cl"><span class="ln">182</span>  <span class="kw">self</span>.escape_timestamps.len() &gt;= <span class="num">3</span></div>
+                    <div class="cl"><span class="ln">183</span>}</div>
+                  </div>
+                </div>
+
+                <div class="win win-tasks">
+                  <div class="win-head">
+                    <span class="win-title">Computer Use</span>
+                  </div>
+                  <div class="task-body">
+                    <div class="tk is-ok"><span>✓</span> <span data-i18n="t1">截取主屏画面</span></div>
+                    <div class="tk is-ok"><span>✓</span> <span data-i18n="t2">运行单元测试</span></div>
+                    <div class="tk is-run"><i class="live-dot"></i> <span data-i18n="t3">自动点击并输入</span></div>
+                  </div>
+                </div>
+
+                <div class="win win-term">
+                  <div class="win-head">
+                    <span class="win-dots"><i></i><i></i><i></i></span>
+                    <span class="win-title">agent — zsh</span>
+                    <span class="win-fps">60 fps</span>
+                  </div>
+                  <div class="term-body">
+                    <div class="tr"><span class="tp">agent$</span> capture_frame() → 2560×1440 OK</div>
+                    <div class="tr tr-ok">✓ veil-core: 14 passed, 0 failed</div>
+                    <div class="tr"><span class="tp">agent$</span> <span id="sim-typed">cargo test --workspace</span><span class="caret"></span></div>
+                  </div>
+                </div>
+
+                <!-- Autonomous AI Cursor -->
+                <div class="agent-cursor" id="agent-cursor" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" width="16" height="16" fill="none">
+                    <path d="M4 2.5L15.5 11L10.3 11.7L12.6 16.5L10.4 17.5L8.1 12.7L4.5 15.8V2.5Z" fill="#60A5FA" stroke="#060709" stroke-width="1.2"/>
+                  </svg>
+                  <span>AI</span>
+                </div>
+                <div class="click-ring" id="click-ring" aria-hidden="true"></div>
+              </div>
+            </div>
+
+            <!-- LAYER 2: Pure Black Optical Curtain -->
+            <div class="veil-curtain" id="veil-curtain" aria-hidden="true">
+              <div class="glass-sheen"></div>
+              <div class="curtain-caption">
+                <i class="amber-dot"></i>
+                <span data-i18n="black_hint">屏幕已黑 · 鼠标移到画面上透视仍在工作的 AI</span>
+              </div>
+            </div>
+
+            <!-- Circular Optical X-Ray Lens (Hover on Black Glass to See Live AI) -->
+            <div class="xray-lens" id="xray-lens" aria-hidden="true">
+              <span class="lens-tag" data-i18n="lens_tag">AI 后台运行中</span>
+            </div>
+          </div>
+
+          <div class="bezel-chin" aria-hidden="true">
+            <span class="bezel-led"></span>
+          </div>
+        </div>
+
+        <div class="monitor-stand" aria-hidden="true">
+          <div class="stand-neck"></div>
+          <div class="stand-foot"></div>
+        </div>
+      </section>
+
+      <!-- Literally Two Clean Buttons -->
+      <div class="cta-pair">
+        <button class="cta-btn cta-blackout" id="toggle-veil-btn" type="button">
+          <span class="cta-icon" id="toggle-veil-icon" aria-hidden="true"></span>
+          <span id="toggle-veil-label" data-i18n="btn_blackout">模拟黑屏</span>
+          <kbd class="cta-kbd">B</kbd>
+        </button>
+
+        <a class="cta-btn cta-download" id="download-btn" href="https://github.com/afetmin/veil/releases/latest" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+            <path d="M10 3.5v9.2m0 0l-3.4-3.4M10 12.7l3.4-3.4M4 15.8h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span id="download-label" data-i18n="btn_download">免费下载</span>
+        </a>
+      </div>
+
+      <!-- Quiet Platform Links -->
+      <p class="whisper-meta">
+        <a href="https://github.com/afetmin/veil/releases/latest/download/Veil-macOS-Apple-Silicon.dmg" target="_blank" rel="noopener noreferrer">macOS Apple Silicon</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/afetmin/veil/releases/latest/download/Veil-macOS-Intel.dmg" target="_blank" rel="noopener noreferrer">macOS Intel</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/afetmin/veil/releases/latest/download/Veil-Windows-x64.exe" target="_blank" rel="noopener noreferrer">Windows x64</a>
+        <span class="meta-sep-hide-sm" aria-hidden="true">·</span>
+        <span class="meta-size-note" data-i18n="meta_size">仅 ~1 MB 原生应用</span>
+      </p>
+    </div>
+  </main>
+
+  <script src="./simulator.js"></script>
+</body>
+</html>
