@@ -1,0 +1,16 @@
+# Rust build artifacts
+/target/
+**/*.rs.bk
+
+# SwiftPM build artifacts
+/macos/.build/
+/macos/.swiftpm/
+
+# Packaged outputs
+/dist/
+
+# macOS / IDE metadata
+.DS_Store
+*.swp
+.vscode/
+.idea/

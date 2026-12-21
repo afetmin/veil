@@ -1,0 +1,94 @@
+name: Build & Release Veil (macOS & Windows)
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --workspace
+
+  build-macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run Rust tests
+        run: cargo test --workspace
+      - name: Build Veil.app
+        run: chmod +x scripts/build-macos.sh && ./scripts/build-macos.sh
+      - name: Package zip
+        run: ditto -c -k --sequesterRsrc --keepParent dist/Veil.app dist/Veil-macOS.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Veil-macOS
+          path: dist/Veil-macOS.zip
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run Rust tests
+        run: cargo test --workspace
+      - name: Build native Windows executable
+        run: cargo build -p veil-win --release
+      - name: Prepare artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item target/release/veil.exe dist/Veil-Windows-x64.exe
+          Get-Item dist/Veil-Windows-x64.exe | Select-Object Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Veil-Windows-x64
+          path: dist/Veil-Windows-x64.exe
+
+  release:
+    needs: [test-core, build-macos, build-windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Verify release assets
+        run: ls -lh release-assets
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          printf '%s\n' \
+            "## Veil — 极轻量跨平台一键息屏与防窥工具" \
+            "" \
+            "### 下载说明" \
+            "- **macOS (macOS 14+)**：下载 \`Veil-macOS.zip\`，解压后将 \`Veil.app\` 拖入「应用程序」文件夹即可运行。" \
+            "- **Windows (Windows 10/11 x64)**：下载 \`Veil-Windows-x64.exe\`，双击直接运行（单文件绿色版，无需安装）。" \
+            "" \
+            "### 核心特性" \
+            "- **全黑息屏 / 伪装屏保**：一键黑屏或显示自定义壁纸/极简时钟/纯色待机画面，同时 AI Agent 与远程工具照常看清并操作。" \
+            "- **多屏幕自由选择**：可视化屏幕排布图，支持全部屏幕或自由点选任意屏幕独立遮挡。" \
+            "- **仅键盘亮屏 + 过滤 AI 输入**：移动鼠标不会误触亮屏；支持仅按快捷键亮屏或敲任意键亮屏（自动忽略 AI 模拟打字）。" \
+            "- **防锁死保障**：随时连按 3 次 \`Esc\` 强制亮屏；异常退出重启自动恢复亮度。" \
+            > release_notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+            gh release edit "$TAG" --notes-file release_notes.md
+          else
+            gh release create "$TAG" release-assets/* \
+              --title "Veil ${TAG}" \
+              --notes-file release_notes.md
+          fi

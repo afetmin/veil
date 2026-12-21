@@ -1,0 +1,4 @@
+module CVeilCore {
+    header "../../../crates/veil-core/include/veil_core.h"
+    export *
+}

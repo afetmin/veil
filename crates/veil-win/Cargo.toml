@@ -1,0 +1,12 @@
+[package]
+name = "veil-win"
+version = "0.1.0"
+edition = "2021"
+description = "Native Windows stealth screen veil built with pure Rust and Win32/GDI+/DWM/DXVA2"
+
+[[bin]]
+name = "veil"
+path = "src/main.rs"
+
+[dependencies]
+veil-core = { path = "../veil-core" }
