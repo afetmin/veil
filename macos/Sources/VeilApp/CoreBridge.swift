@@ -9,15 +9,23 @@ enum VeilMode: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .pureBlack: return "全黑息屏"
-        case .stealth: return "伪装屏保"
+        case .pureBlack: return L10n.tr("全黑息屏", "Pure Black")
+        case .stealth: return L10n.tr("伪装屏保", "Stealth Screensaver")
         }
     }
 
     var shortDescription: String {
         switch self {
-        case .pureBlack: return "屏幕像关机一样全黑，AI 和远程软件照常看清并操作。"
-        case .stealth: return "显示壁纸、时钟或纯色待机画面，鼠键穿透不干扰后台任务（macOS 15+ 需自动截图请用全黑息屏）。"
+        case .pureBlack:
+            return L10n.tr(
+                "屏幕像关机一样全黑，AI 和远程软件照常看清并操作。",
+                "Display looks completely off while AI Agents and remote tools keep seeing and controlling your desktop."
+            )
+        case .stealth:
+            return L10n.tr(
+                "显示壁纸、时钟或纯色待机画面，鼠键穿透不干扰后台任务（macOS 15+ 需自动截图请用全黑息屏）。",
+                "Shows a wallpaper, clock, or solid color with click/key pass-through (on macOS 15+, use Pure Black for automated screenshots)."
+            )
         }
     }
 
@@ -42,9 +50,9 @@ enum StealthStyle: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .wallpaper: return "自定义壁纸"
-        case .clock: return "极简时钟"
-        case .solidColor: return "纯色背景"
+        case .wallpaper: return L10n.tr("自定义壁纸", "Wallpaper")
+        case .clock: return L10n.tr("极简时钟", "Minimal Clock")
+        case .solidColor: return L10n.tr("纯色背景", "Solid Color")
         }
     }
 }
@@ -58,9 +66,9 @@ enum WallpaperFit: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .fill: return "铺满屏幕"
-        case .fit: return "完整显示"
-        case .center: return "原始大小"
+        case .fill: return L10n.tr("铺满屏幕", "Fill Screen")
+        case .fit: return L10n.tr("完整显示", "Fit")
+        case .center: return L10n.tr("原始大小", "Original Size")
         }
     }
 }
@@ -73,17 +81,23 @@ enum WakeMode: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .specificKey: return "仅按快捷键亮屏"
-        case .anyPhysicalKey: return "敲任意键亮屏"
+        case .specificKey: return L10n.tr("仅按快捷键亮屏", "Hotkey Only")
+        case .anyPhysicalKey: return L10n.tr("敲任意键亮屏", "Any Physical Key")
         }
     }
 
     var subtitle: String {
         switch self {
         case .specificKey:
-            return "最省心且无需额外权限。AI 自动打字或旁人误碰键盘都不会亮屏，只有按快捷键才会恢复。"
+            return L10n.tr(
+                "最省心且无需额外权限。AI 自动打字或旁人误碰键盘都不会亮屏，只有按快捷键才会恢复。",
+                "Zero extra permissions required. Neither AI typing nor accidental bumps wake the screen—only your shortcut does."
+            )
         case .anyPhysicalKey:
-            return "敲一下键盘就能立刻亮屏；自动识别真人和 AI，不会因 AI 自动输入而误亮屏。"
+            return L10n.tr(
+                "敲一下键盘就能立刻亮屏；自动识别真人和 AI，不会因 AI 自动输入而误亮屏。",
+                "Press any physical key to wake instantly. Automatically filters out synthetic keystrokes injected by AI Agents."
+            )
         }
     }
 
@@ -103,8 +117,8 @@ enum DisplayScope: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .all: return "全部屏幕"
-        case .selected: return "仅选中的屏幕"
+        case .all: return L10n.tr("全部屏幕", "All Displays")
+        case .selected: return L10n.tr("仅选中的屏幕", "Selected Displays")
         }
     }
 }

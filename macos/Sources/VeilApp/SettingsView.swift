@@ -14,10 +14,10 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .mode: return "遮屏方式"
-        case .displays: return "选择屏幕"
-        case .stealth: return "伪装画面"
-        case .wake: return "恢复与安全"
+        case .mode: return L10n.tr("遮屏方式", "Mode")
+        case .displays: return L10n.tr("选择屏幕", "Displays")
+        case .stealth: return L10n.tr("伪装画面", "Stealth Look")
+        case .wake: return L10n.tr("恢复与安全", "Wake & Safety")
         }
     }
 
@@ -46,7 +46,7 @@ final class SettingsNavigation: ObservableObject {
 
 private enum AppVersion {
     static let displayString: String = {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.1"
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.2"
         return "Veil \(version)"
     }()
 }
@@ -96,7 +96,7 @@ struct SettingsView: View {
             .navigationTitle(activeTab.title)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .navigationTitle("Veil 设置")
+        .navigationTitle(L10n.tr("Veil 设置", "Veil Settings"))
         .navigationSplitViewStyle(.balanced)
         .frame(minWidth: 660, minHeight: 500)
         .toolbar {
@@ -107,7 +107,7 @@ struct SettingsView: View {
                     Image(systemName: "chevron.left")
                 }
                 .disabled(!canGoBack)
-                .help("返回上一页")
+                .help(L10n.tr("返回上一页", "Back"))
 
                 Button {
                     goForward()
@@ -115,7 +115,7 @@ struct SettingsView: View {
                     Image(systemName: "chevron.right")
                 }
                 .disabled(!canGoForward)
-                .help("前进到下一页")
+                .help(L10n.tr("前进到下一页", "Forward"))
             }
         }
         .onChange(of: navigation.selectedTab) { _, _ in
@@ -193,7 +193,7 @@ private struct SettingsSidebarView: View {
         }
         .listStyle(.sidebar)
         .scrollEdgeEffectStyleSoftIfAvailable()
-        .navigationTitle("Veil 设置")
+        .navigationTitle(L10n.tr("Veil 设置", "Veil Settings"))
     }
 }
 
@@ -210,7 +210,7 @@ private struct ModeSettingsPane: View {
                     OptionCardRow(
                         icon: VeilMode.pureBlack.systemImage,
                         title: VeilMode.pureBlack.title,
-                        badge: "推荐",
+                        badge: L10n.tr("推荐", "Recommended"),
                         description: VeilMode.pureBlack.shortDescription,
                         isSelected: controller.config.mode == .pureBlack
                     ) {
@@ -239,58 +239,78 @@ private struct ModeSettingsPane: View {
                         set: { v in controller.updateConfig { $0.ddcDimBacklight = v } }
                     )) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("同步关闭屏幕背光")
-                            Text("防止屏幕发灰漏光，彻底纯黑；恢复亮屏时自动还原原本亮度。")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                            Text(L10n.tr("同步关闭内建屏背光", "Dim Built-in Backlight to Zero"))
+                            Text(L10n.tr(
+                                "防止内建屏发灰漏光，彻底纯黑；恢复亮屏时自动还原原本亮度（外接第三方屏通过 Gamma 归零实现纯黑）。",
+                                "Eliminates LCD backlight glow on Apple built-in/Apple displays and restores prior brightness on wake."
+                            ))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                         }
                     }
                     .toggleStyle(.switch)
                 } else {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("伪装画面样式")
+                            Text(L10n.tr("伪装画面样式", "Stealth Appearance"))
                             Text(stealthSummaryText)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button("去自定义…") {
+                        Button(L10n.tr("去自定义…", "Customize…")) {
                             onOpenStealthAppearance()
                         }
                         .controlSize(.small)
                     }
                 }
             } header: {
-                Text("开启遮屏后的显示效果")
+                Text(L10n.tr("开启遮屏后的显示效果", "Blackout Appearance"))
             }
 
             Section {
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("一键开启 / 恢复快捷键")
-                        Text("任何时候按下即可遮屏，再按一次立即恢复。")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    if controller.config.toggleHotkey != .defaultToggle {
-                        Button {
-                            controller.updateConfig { $0.toggleHotkey = .defaultToggle }
-                        } label: {
-                            Image(systemName: "arrow.counterclockwise")
-                                .font(.system(size: 11, weight: .medium))
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L10n.tr("一键开启 / 恢复快捷键", "Toggle Shortcut"))
+                            Text(L10n.tr("任何时候按下即可遮屏，再按一次立即恢复。", "Press anywhere to black out or restore."))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
-                        .buttonStyle(.borderless)
-                        .foregroundStyle(.secondary)
-                        .help("恢复默认快捷键 \(HotkeySpec.defaultToggle.label)")
+                        Spacer()
+                        if controller.config.toggleHotkey != .defaultToggle {
+                            Button {
+                                controller.updateConfig { $0.toggleHotkey = .defaultToggle }
+                            } label: {
+                                Image(systemName: "arrow.counterclockwise")
+                                    .font(.system(size: 11, weight: .medium))
+                            }
+                            .buttonStyle(.borderless)
+                            .foregroundStyle(.secondary)
+                            .help(L10n.tr("恢复默认快捷键 \(HotkeySpec.defaultToggle.label)", "Reset to \(HotkeySpec.defaultToggle.label)"))
+                        }
+                        HotkeyRecorderView(
+                            hotkey: controller.config.toggleHotkey,
+                            onRecordingChange: { controller.setHotkeysSuspended($0) }
+                        ) { next in
+                            controller.updateConfig { $0.toggleHotkey = next }
+                        }
                     }
-                    HotkeyRecorderView(hotkey: controller.config.toggleHotkey) { next in
-                        controller.updateConfig { $0.toggleHotkey = next }
+
+                    if controller.toggleHotkeyConflict {
+                        Label(
+                            L10n.tr(
+                                "快捷键 \(controller.config.toggleHotkey.label) 已被系统或其他应用占用，请更换一个组合键。",
+                                "Shortcut \(controller.config.toggleHotkey.label) is already in use by macOS or another app. Please choose another."
+                            ),
+                            systemImage: "exclamationmark.triangle.fill"
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.orange)
                     }
                 }
             } header: {
-                Text("快捷开关")
+                Text(L10n.tr("快捷开关", "Global Shortcut"))
             }
 
             Section {
@@ -299,15 +319,15 @@ private struct ModeSettingsPane: View {
                     set: { controller.setLaunchAtLogin($0) }
                 )) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("开机自动启动")
-                        Text("登录电脑后自动在顶部菜单栏待命，方便随时使用。")
+                        Text(L10n.tr("开机自动启动", "Launch at Login"))
+                        Text(L10n.tr("登录电脑后自动在顶部菜单栏待命，方便随时使用。", "Start Veil automatically in the menu bar when you sign in."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                 }
                 .toggleStyle(.switch)
             } header: {
-                Text("通用")
+                Text(L10n.tr("通用", "General"))
             }
         }
         .formStyle(.grouped)
@@ -318,9 +338,9 @@ private struct ModeSettingsPane: View {
     private var stealthSummaryText: String {
         let style = controller.config.stealthStyle.title
         let clockState = (controller.config.stealthStyle == .clock || controller.config.stealthShowClock)
-            ? "显示时间"
-            : "不显示时间"
-        return "当前：\(style) · \(clockState)"
+            ? L10n.tr("显示时间", "Clock On")
+            : L10n.tr("不显示时间", "Clock Off")
+        return L10n.tr("当前：\(style) · \(clockState)", "Current: \(style) · \(clockState)")
     }
 }
 
@@ -337,7 +357,7 @@ private struct DisplaysSettingsPane: View {
     var body: some View {
         Form {
             Section {
-                Picker("遮挡范围", selection: Binding(
+                Picker(L10n.tr("遮挡范围", "Scope"), selection: Binding(
                     get: { controller.config.displayScope },
                     set: { scope in
                         controller.updateConfig { cfg in
@@ -374,12 +394,15 @@ private struct DisplaysSettingsPane: View {
                 }
             } header: {
                 HStack {
-                    Text("屏幕排布预览")
+                    Text(L10n.tr("屏幕排布预览", "Display Arrangement"))
                     Spacer()
-                    Text("将遮挡 \(targetCount) / \(displayManager.displays.count) 块屏幕")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .textCase(nil)
+                    Text(L10n.tr(
+                        "将遮挡 \(targetCount) / \(displayManager.displays.count) 块屏幕",
+                        "Veiling \(targetCount) / \(displayManager.displays.count) display(s)"
+                    ))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .textCase(nil)
                 }
             }
 
@@ -403,7 +426,7 @@ private struct DisplaysSettingsPane: View {
                                 Text(display.name)
                                     .fontWeight(.medium)
                                 if display.isMain {
-                                    Text("主屏")
+                                    Text(L10n.tr("主屏", "Main"))
                                         .font(.caption2.weight(.medium))
                                         .padding(.horizontal, 6)
                                         .padding(.vertical, 1)
@@ -411,9 +434,12 @@ private struct DisplaysSettingsPane: View {
                                         .foregroundStyle(Color.accentColor)
                                 }
                             }
-                            Text("\(display.resolutionLabel) · \(checked ? "开启时遮挡" : "保持正常显示")")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                            Text(
+                                "\(display.resolutionLabel) · "
+                                    + (checked ? L10n.tr("开启时遮挡", "Veiled when active") : L10n.tr("保持正常显示", "Stays visible"))
+                            )
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                         }
 
                         Spacer()
@@ -425,15 +451,22 @@ private struct DisplaysSettingsPane: View {
                         .labelsHidden()
                         .toggleStyle(.switch)
                         .disabled(isOnlyRemaining)
-                        .help(isOnlyRemaining ? "至少需保留 1 块遮挡屏幕" : "切换是否遮挡此屏幕")
+                        .help(
+                            isOnlyRemaining
+                                ? L10n.tr("至少需保留 1 块遮挡屏幕", "Keep at least 1 display selected")
+                                : L10n.tr("切换是否遮挡此屏幕", "Toggle veiling for this display")
+                        )
                     }
                     .padding(.vertical, 2)
                 }
             } header: {
-                Text("已连接的显示器（\(displayManager.displays.count)）")
+                Text(L10n.tr("已连接的显示器（\(displayManager.displays.count)）", "Connected Displays (\(displayManager.displays.count))"))
             } footer: {
                 if displayManager.displays.count <= 1 {
-                    Text("当前仅连接 1 块屏幕；接入外接显示器后，可在这里自由选择只遮挡其中某几块。")
+                    Text(L10n.tr(
+                        "当前仅连接 1 块屏幕；接入外接显示器后，可在这里自由选择只遮挡其中某几块。",
+                        "Only 1 display is currently connected. Connect an external monitor to pick displays individually."
+                    ))
                 }
             }
         }
@@ -444,9 +477,9 @@ private struct DisplaysSettingsPane: View {
 
     private var arrangementHintText: String {
         if displayManager.displays.count <= 1 {
-            return "单屏状态下将默认遮挡当前屏幕。"
+            return L10n.tr("单屏状态下将默认遮挡当前屏幕。", "Single display will be veiled by default.")
         }
-        return "直接点击上方示意图中的任意屏幕，即可切换是否遮挡。"
+        return L10n.tr("直接点击上方示意图中的任意屏幕，即可切换是否遮挡。", "Click any display in the map above to toggle it.")
     }
 }
 
@@ -455,13 +488,16 @@ private struct DisplaysSettingsPane: View {
 private struct StealthAppearancePane: View {
     @ObservedObject var controller: VeilController
 
+    @State private var cachedPreviewPath: String = ""
+    @State private var cachedPreviewImage: NSImage?
+
     private let colorPresets: [(hex: String, name: String)] = [
-        ("#090B10", "黑曜石"),
-        ("#000000", "纯黑"),
-        ("#101828", "午夜蓝"),
-        ("#161B22", "石墨灰"),
-        ("#141D1B", "深松绿"),
-        ("#1D1528", "暮光紫")
+        ("#090B10", L10n.tr("黑曜石", "Obsidian")),
+        ("#000000", L10n.tr("纯黑", "Pure Black")),
+        ("#101828", L10n.tr("午夜蓝", "Midnight Blue")),
+        ("#161B22", L10n.tr("石墨灰", "Graphite")),
+        ("#141D1B", L10n.tr("深松绿", "Deep Pine")),
+        ("#1D1528", L10n.tr("暮光紫", "Twilight"))
     ]
 
     var body: some View {
@@ -473,14 +509,14 @@ private struct StealthAppearancePane: View {
                             .font(.system(size: 16))
                             .foregroundStyle(.orange)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("当前使用的是「全黑息屏」")
+                            Text(L10n.tr("当前使用的是「全黑息屏」", "Currently using Pure Black mode"))
                                 .font(.callout.weight(.medium))
-                            Text("本页的画面设置仅在「伪装屏保」模式下生效。")
+                            Text(L10n.tr("本页的画面设置仅在「伪装屏保」模式下生效。", "These appearance settings apply only in Stealth Screensaver mode."))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button("切换为伪装屏保") {
+                        Button(L10n.tr("切换为伪装屏保", "Switch to Stealth")) {
                             withAnimation(.easeInOut(duration: 0.16)) {
                                 controller.updateConfig { $0.mode = .stealth }
                             }
@@ -501,9 +537,7 @@ private struct StealthAppearancePane: View {
 
                         StealthCanvasView(
                             config: controller.config,
-                            wallpaperImage: controller.config.stealthWallpaperPath.isEmpty
-                                ? nil
-                                : NSImage(contentsOfFile: controller.config.stealthWallpaperPath)
+                            wallpaperImage: cachedPreviewImage
                         )
                         .frame(width: virtualWidth, height: virtualHeight)
                         .scaleEffect(scale, anchor: .topLeading)
@@ -519,7 +553,7 @@ private struct StealthAppearancePane: View {
                     )
 
                     if controller.config.stealthStyle == .wallpaper {
-                        Label("拖入图片即可更换壁纸", systemImage: "photo.badge.plus")
+                        Label(L10n.tr("拖入图片即可更换壁纸", "Drop an image to set wallpaper"), systemImage: "photo.badge.plus")
                             .font(.system(size: 10.5, weight: .medium))
                             .foregroundStyle(.white.opacity(0.88))
                             .padding(.horizontal, 9)
@@ -532,7 +566,14 @@ private struct StealthAppearancePane: View {
                     }
                 }
                 .dropDestination(for: URL.self) { urls, _ in
-                    guard let first = urls.first else { return false }
+                    guard let first = urls.first, first.isFileURL else { return false }
+                    guard let type = UTType(filenameExtension: first.pathExtension),
+                          type.conforms(to: .image),
+                          NSImage(contentsOf: first) != nil
+                    else {
+                        NSSound.beep()
+                        return false
+                    }
                     controller.updateConfig {
                         $0.stealthStyle = .wallpaper
                         $0.stealthWallpaperPath = first.path
@@ -540,11 +581,11 @@ private struct StealthAppearancePane: View {
                     return true
                 }
             } header: {
-                Text("实时预览")
+                Text(L10n.tr("实时预览", "Live Preview"))
             }
 
             Section {
-                Picker("画面风格", selection: Binding(
+                Picker(L10n.tr("画面风格", "Style"), selection: Binding(
                     get: { controller.config.stealthStyle },
                     set: { s in controller.updateConfig { $0.stealthStyle = s } }
                 )) {
@@ -557,7 +598,7 @@ private struct StealthAppearancePane: View {
                 if controller.config.stealthStyle == .wallpaper {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("壁纸图片")
+                            Text(L10n.tr("壁纸图片", "Wallpaper Image"))
                             Text(wallpaperDisplayName)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -566,18 +607,18 @@ private struct StealthAppearancePane: View {
                         }
                         Spacer()
                         if !controller.config.stealthWallpaperPath.isEmpty {
-                            Button("恢复默认") {
+                            Button(L10n.tr("恢复默认", "Reset")) {
                                 controller.updateConfig { $0.stealthWallpaperPath = "" }
                             }
                             .controlSize(.small)
                         }
-                        Button("选择图片…") {
+                        Button(L10n.tr("选择图片…", "Choose…")) {
                             pickWallpaperFile()
                         }
                         .controlSize(.small)
                     }
 
-                    Picker("图片显示方式", selection: Binding(
+                    Picker(L10n.tr("图片显示方式", "Scaling"), selection: Binding(
                         get: { controller.config.stealthWallpaperFit },
                         set: { f in controller.updateConfig { $0.stealthWallpaperFit = f } }
                     )) {
@@ -588,7 +629,7 @@ private struct StealthAppearancePane: View {
 
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
-                            Text("压暗壁纸")
+                            Text(L10n.tr("压暗壁纸", "Dim Overlay"))
                             Spacer()
                             Slider(
                                 value: Binding(
@@ -603,7 +644,7 @@ private struct StealthAppearancePane: View {
                                 .foregroundStyle(.secondary)
                                 .frame(width: 38, alignment: .trailing)
                         }
-                        Text("适度调暗壁纸背景，让时间文字更清晰，夜晚也不刺眼。")
+                        Text(L10n.tr("适度调暗壁纸背景，让时间文字更清晰，夜晚也不刺眼。", "Subtly dims the wallpaper so the clock stays legible and easy on the eyes."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -611,7 +652,7 @@ private struct StealthAppearancePane: View {
 
                 if controller.config.stealthStyle == .solidColor {
                     HStack(spacing: 10) {
-                        Text("背景颜色")
+                        Text(L10n.tr("背景颜色", "Background Color"))
                         Spacer()
                         ForEach(colorPresets, id: \.hex) { preset in
                             let selected = controller.config.stealthSolidColor.uppercased() == preset.hex
@@ -644,11 +685,11 @@ private struct StealthAppearancePane: View {
                             set: { c in controller.updateConfig { $0.stealthSolidColor = c.toHexString() } }
                         ), supportsOpacity: false)
                         .labelsHidden()
-                        .help("自定义颜色")
+                        .help(L10n.tr("自定义颜色", "Custom Color"))
                     }
                 }
             } header: {
-                Text("背景内容")
+                Text(L10n.tr("背景内容", "Background"))
             }
 
             Section {
@@ -658,8 +699,8 @@ private struct StealthAppearancePane: View {
                         set: { v in controller.updateConfig { $0.stealthShowClock = v } }
                     )) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("显示时间与日期")
-                            Text("在画面中央显示当前时间，看起来像自然的待机锁屏。")
+                            Text(L10n.tr("显示时间与日期", "Show Clock & Date"))
+                            Text(L10n.tr("在画面中央显示当前时间，看起来像自然的待机锁屏。", "Displays the current time and date like a natural standby screen."))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -669,12 +710,12 @@ private struct StealthAppearancePane: View {
 
                 HStack(spacing: 8) {
                     TextField(
-                        "屏幕提示语",
+                        L10n.tr("屏幕提示语", "Caption"),
                         text: Binding(
                             get: { controller.config.stealthCaption },
                             set: { v in controller.updateConfig { $0.stealthCaption = v } }
                         ),
-                        prompt: Text("例如：离开片刻、专注中（留空则不显示）")
+                        prompt: Text(L10n.tr("例如：离开片刻、专注中（留空则不显示）", "e.g. Stepping away, Deep Focus (optional)"))
                     )
 
                     if !controller.config.stealthCaption.isEmpty {
@@ -685,21 +726,37 @@ private struct StealthAppearancePane: View {
                                 .foregroundStyle(.secondary)
                         }
                         .buttonStyle(.plain)
-                        .help("清空提示语")
+                        .help(L10n.tr("清空提示语", "Clear caption"))
                     }
                 }
             } header: {
-                Text("画面文字")
+                Text(L10n.tr("画面文字", "Overlay Text"))
             }
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .contentMargins(.top, 8, for: .scrollContent)
+        .onAppear {
+            syncPreviewWallpaper(path: controller.config.stealthWallpaperPath)
+        }
+        .onChange(of: controller.config.stealthWallpaperPath) { _, newPath in
+            syncPreviewWallpaper(path: newPath)
+        }
+    }
+
+    private func syncPreviewWallpaper(path: String) {
+        guard path != cachedPreviewPath else { return }
+        cachedPreviewPath = path
+        if path.isEmpty {
+            cachedPreviewImage = nil
+        } else {
+            cachedPreviewImage = NSImage(contentsOfFile: path)
+        }
     }
 
     private var wallpaperDisplayName: String {
         if controller.config.stealthWallpaperPath.isEmpty {
-            return "默认深色微光背景"
+            return L10n.tr("默认深色微光背景", "Default Obsidian Ambient")
         }
         return URL(fileURLWithPath: controller.config.stealthWallpaperPath).lastPathComponent
     }
@@ -710,7 +767,7 @@ private struct StealthAppearancePane: View {
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         panel.canChooseFiles = true
-        panel.title = "选择伪装壁纸图片"
+        panel.title = L10n.tr("选择伪装壁纸图片", "Choose Stealth Wallpaper")
         if panel.runModal() == .OK, let url = panel.url {
             controller.updateConfig {
                 $0.stealthStyle = .wallpaper
@@ -734,7 +791,7 @@ private struct WakeAndSafetyPane: View {
                     OptionCardRow(
                         icon: WakeMode.specificKey.systemImage,
                         title: WakeMode.specificKey.title,
-                        badge: "推荐",
+                        badge: L10n.tr("推荐", "Recommended"),
                         description: WakeMode.specificKey.subtitle,
                         isSelected: controller.config.wakeMode == .specificKey
                     ) {
@@ -763,11 +820,14 @@ private struct WakeAndSafetyPane: View {
                         set: { v in controller.updateConfig { $0.useSeparateWakeHotkey = v } }
                     )) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("单独设置一个恢复快捷键")
+                            Text(L10n.tr("单独设置一个恢复快捷键", "Use a Separate Wake Shortcut"))
                             Text(
                                 controller.config.useSeparateWakeHotkey
-                                    ? "开启遮屏和恢复亮屏使用不同的快捷键。"
-                                    : "当前与开启快捷键相同，再按一次 \(controller.config.toggleHotkey.label) 即可亮屏。"
+                                    ? L10n.tr("开启遮屏和恢复亮屏使用不同的快捷键。", "Use distinct shortcuts for blacking out and waking.")
+                                    : L10n.tr(
+                                        "当前与开启快捷键相同，再按一次 \(controller.config.toggleHotkey.label) 即可亮屏。",
+                                        "Uses the same toggle shortcut (\(controller.config.toggleHotkey.label)) to wake."
+                                    )
                             )
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -776,22 +836,39 @@ private struct WakeAndSafetyPane: View {
                     .toggleStyle(.switch)
 
                     if controller.config.useSeparateWakeHotkey {
-                        HStack(spacing: 10) {
-                            Text("专用恢复快捷键")
-                            Spacer()
-                            if controller.config.wakeHotkey != .defaultWake {
-                                Button {
-                                    controller.updateConfig { $0.wakeHotkey = .defaultWake }
-                                } label: {
-                                    Image(systemName: "arrow.counterclockwise")
-                                        .font(.system(size: 11, weight: .medium))
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 10) {
+                                Text(L10n.tr("专用恢复快捷键", "Dedicated Wake Shortcut"))
+                                Spacer()
+                                if controller.config.wakeHotkey != .defaultWake {
+                                    Button {
+                                        controller.updateConfig { $0.wakeHotkey = .defaultWake }
+                                    } label: {
+                                        Image(systemName: "arrow.counterclockwise")
+                                            .font(.system(size: 11, weight: .medium))
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .foregroundStyle(.secondary)
+                                    .help(L10n.tr("恢复默认 \(HotkeySpec.defaultWake.label)", "Reset to \(HotkeySpec.defaultWake.label)"))
                                 }
-                                .buttonStyle(.borderless)
-                                .foregroundStyle(.secondary)
-                                .help("恢复默认 \(HotkeySpec.defaultWake.label)")
+                                HotkeyRecorderView(
+                                    hotkey: controller.config.wakeHotkey,
+                                    onRecordingChange: { controller.setHotkeysSuspended($0) }
+                                ) { next in
+                                    controller.updateConfig { $0.wakeHotkey = next }
+                                }
                             }
-                            HotkeyRecorderView(hotkey: controller.config.wakeHotkey) { next in
-                                controller.updateConfig { $0.wakeHotkey = next }
+
+                            if controller.wakeHotkeyConflict {
+                                Label(
+                                    L10n.tr(
+                                        "恢复快捷键 \(controller.config.wakeHotkey.label) 已被占用，请更换一个组合键。",
+                                        "Wake shortcut \(controller.config.wakeHotkey.label) is already in use. Please choose another."
+                                    ),
+                                    systemImage: "exclamationmark.triangle.fill"
+                                )
+                                .font(.caption)
+                                .foregroundStyle(.orange)
                             }
                         }
                     }
@@ -803,19 +880,23 @@ private struct WakeAndSafetyPane: View {
                             .font(.system(size: 18))
                             .foregroundStyle(controller.hasInputMonitoring ? .green : .orange)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(controller.hasInputMonitoring ? "已开启「输入监控」权限" : "需要开启「输入监控」权限")
-                                .fontWeight(.medium)
                             Text(
                                 controller.hasInputMonitoring
-                                    ? "现在敲击键盘任意键即可亮屏，同时会自动忽略 AI 模拟打字。"
-                                    : "仅用于识别你的真实键盘按键，避免 AI 后台打字时误触发亮屏。"
+                                    ? L10n.tr("已开启「输入监控」权限", "Input Monitoring Granted")
+                                    : L10n.tr("需要开启「输入监控」权限", "Input Monitoring Required")
+                            )
+                            .fontWeight(.medium)
+                            Text(
+                                controller.hasInputMonitoring
+                                    ? L10n.tr("现在敲击键盘任意键即可亮屏，同时会自动忽略 AI 模拟打字。", "Any physical keypress wakes the screen while synthetic AI typing is ignored.")
+                                    : L10n.tr("仅用于识别你的真实键盘按键，避免 AI 后台打字时误触发亮屏。", "Required to distinguish real hardware keypresses from synthetic AI Agent input.")
                             )
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         }
                         Spacer()
                         if !controller.hasInputMonitoring {
-                            Button("去开启") {
+                            Button(L10n.tr("去开启", "Grant")) {
                                 controller.requestInputMonitoring()
                             }
                             .buttonStyle(.borderedProminent)
@@ -827,15 +908,15 @@ private struct WakeAndSafetyPane: View {
                                 Image(systemName: "arrow.clockwise")
                             }
                             .controlSize(.small)
-                            .help("刷新权限状态")
+                            .help(L10n.tr("刷新权限状态", "Refresh permission status"))
                         }
                     }
                     .padding(.vertical, 2)
                 }
             } header: {
-                Text("如何恢复亮屏")
+                Text(L10n.tr("如何恢复亮屏", "How to Wake"))
             } footer: {
-                Text("为防止误触，移动或点击鼠标不会亮屏，仅支持通过键盘恢复。")
+                Text(L10n.tr("为防止误触，移动或点击鼠标不会亮屏，仅支持通过键盘恢复。", "Mouse movement and clicks never wake the display—keyboard only."))
             }
 
             Section {
@@ -846,9 +927,9 @@ private struct WakeAndSafetyPane: View {
                         .frame(width: 22, height: 22)
                         .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("紧急强制亮屏")
+                        Text(L10n.tr("紧急强制亮屏", "Emergency Force Restore"))
                             .fontWeight(.medium)
-                        Text("无论怎么设置，随时连续按 3 次 Esc 键（或再按一次 \(controller.config.toggleHotkey.label)）都会立即恢复全部屏幕。")
+                        Text(emergencySafeguardText)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -862,23 +943,26 @@ private struct WakeAndSafetyPane: View {
                         .frame(width: 22, height: 22)
                         .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("异常自动复原")
+                        Text(L10n.tr("锁屏 / 休眠 / 异常自动复原", "Auto-Restore on Lock, Sleep & Crash"))
                             .fontWeight(.medium)
-                        Text("即使软件意外退出，重新打开后也会自动帮你还原屏幕亮度，不会锁死黑屏。")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        Text(L10n.tr(
+                            "系统锁屏、休眠或切换用户时自动亮屏；即使软件意外退出，重新打开也会自动还原屏幕亮度，不会锁死黑屏。",
+                            "Automatically restores displays on screen lock, sleep, or user switch, and recovers brightness on relaunch after an unexpected exit."
+                        ))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     }
                 }
                 .padding(.vertical, 2)
             } header: {
-                Text("防锁死保障")
+                Text(L10n.tr("防锁死保障", "Anti-Lockout Safeguards"))
             }
 
             Section {
                 DisclosureGroup(isExpanded: $showAdvanced) {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("配置文件")
+                            Text(L10n.tr("配置文件", "Config File"))
                             Text(controller.configPath)
                                 .font(.system(size: 11, design: .monospaced))
                                 .foregroundStyle(.secondary)
@@ -886,7 +970,7 @@ private struct WakeAndSafetyPane: View {
                                 .truncationMode(.middle)
                         }
                         Spacer()
-                        Button("在访达中显示") {
+                        Button(L10n.tr("在访达中显示", "Reveal in Finder")) {
                             let url = URL(fileURLWithPath: controller.configPath)
                             NSWorkspace.shared.activateFileViewerSelecting([url])
                         }
@@ -895,22 +979,22 @@ private struct WakeAndSafetyPane: View {
 
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("恢复出厂设置")
-                            Text("将遮屏方式、快捷键和画面风格全部还原为初始默认值。")
+                            Text(L10n.tr("恢复出厂设置", "Reset All Settings"))
+                            Text(L10n.tr("将遮屏方式、快捷键和画面风格全部还原为初始默认值。", "Restores mode, shortcuts, display selection, and appearance to defaults."))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button("恢复默认", role: .destructive) {
+                        Button(L10n.tr("恢复默认", "Reset"), role: .destructive) {
                             showResetConfirm = true
                         }
                         .controlSize(.small)
                     }
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("高级选项")
+                        Text(L10n.tr("高级选项", "Advanced"))
                             .fontWeight(.medium)
-                        Text("配置文件路径与重置设置（日常使用无需关注）")
+                        Text(L10n.tr("配置文件路径与重置设置（日常使用无需关注）", "Configuration file path and factory reset"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -920,14 +1004,29 @@ private struct WakeAndSafetyPane: View {
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .contentMargins(.top, 8, for: .scrollContent)
-        .alert("恢复所有默认设置？", isPresented: $showResetConfirm) {
-            Button("取消", role: .cancel) {}
-            Button("恢复默认", role: .destructive) {
+        .alert(L10n.tr("恢复所有默认设置？", "Reset all settings to defaults?"), isPresented: $showResetConfirm) {
+            Button(L10n.tr("取消", "Cancel"), role: .cancel) {}
+            Button(L10n.tr("恢复默认", "Reset"), role: .destructive) {
                 controller.resetToDefaults()
             }
         } message: {
-            Text("遮屏方式、快捷键、屏幕选择与伪装画面都会还原为初始状态。")
+            Text(L10n.tr("遮屏方式、快捷键、屏幕选择与伪装画面都会还原为初始状态。", "Mode, shortcuts, display selection, and stealth appearance will be reset."))
         }
+    }
+
+    private var emergencySafeguardText: String {
+        let emergency = InputMonitor.emergencyHotkeySpec.label
+        let toggle = controller.config.toggleHotkey.label
+        if controller.hasInputMonitoring {
+            return L10n.tr(
+                "遮屏期间，随时连按 3 次 Esc、按 \(emergency) 或按 \(toggle) 都会立即恢复全部屏幕。",
+                "While veiled, press physical Esc 3 times, \(emergency), or \(toggle) at any time to restore all displays."
+            )
+        }
+        return L10n.tr(
+            "遮屏期间，随时按零权限紧急组合键 \(emergency) 或开关快捷键 \(toggle) 均可立即恢复全部屏幕（开启「输入监控」后还支持连按 3 次 Esc）。",
+            "While veiled, press the zero-permission emergency chord \(emergency) or \(toggle) at any time to restore all displays (triple-Esc also works when Input Monitoring is enabled)."
+        )
     }
 }
 

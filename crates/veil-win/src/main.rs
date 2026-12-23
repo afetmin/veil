@@ -4,6 +4,7 @@
 mod ddc;
 mod displays;
 mod input;
+mod l10n;
 mod overlay;
 #[cfg(windows)]
 mod settings_ui;
@@ -26,6 +27,7 @@ mod windows_app {
     use crate::ddc::DdcController;
     use crate::displays::{enumerate_displays, WinDisplay};
     use crate::input::{native as input_native, HOTKEY_ID_TOGGLE, HOTKEY_ID_WAKE};
+    use crate::l10n::tr;
     use crate::overlay::OverlayManager;
     use crate::settings_ui::open_settings_window;
     use crate::win32::*;
@@ -50,11 +52,14 @@ mod windows_app {
     struct AppState {
         hwnd: HWND,
         settings_hwnd: HWND,
+        icon_idle: HICON,
+        icon_active: HICON,
         engine: VeilEngine,
         overlay: OverlayManager,
         ddc: DdcController,
         displays: Vec<WinDisplay>,
         nid: NOTIFYICONDATAW,
+        warned_capture_affinity: bool,
     }
 
     impl AppState {
@@ -71,15 +76,50 @@ mod windows_app {
                 .collect()
         }
 
-        fn apply_hotkeys(&self) {
-            let cfg = self.engine.config();
+        fn show_balloon(&mut self, title: &str, body: &str) {
+            let prev_flags = self.nid.uFlags;
+            self.nid.uFlags = NIF_INFO;
+            self.nid.dwInfoFlags = NIIF_WARNING;
+            copy_wide_fixed(title, &mut self.nid.szInfoTitle);
+            copy_wide_fixed(body, &mut self.nid.szInfo);
+            unsafe {
+                let _ = Shell_NotifyIconW(NIM_MODIFY, &self.nid);
+            }
+            self.nid.uFlags = prev_flags;
+            self.nid.szInfoTitle.fill(0);
+            self.nid.szInfo.fill(0);
+        }
+
+        fn apply_hotkeys(&mut self) {
+            let cfg = self.engine.config().clone();
             let separate = cfg.wake_mode == WakeMode::SpecificKey && cfg.use_separate_wake_hotkey;
-            input_native::register_hotkeys(
+            let (toggle_ok, wake_ok) = input_native::register_hotkeys(
                 self.hwnd,
                 &cfg.toggle_hotkey,
                 Some(&cfg.wake_hotkey),
                 separate,
             );
+            if !toggle_ok {
+                let msg = format!(
+                    "{} ({})",
+                    tr(
+                        "全局快捷键已被其他应用占用，请在设置中更换快捷键",
+                        "Global shortcut is in use by another app. Change it in Settings"
+                    ),
+                    cfg.toggle_hotkey.label
+                );
+                self.show_balloon("Veil", &msg);
+            } else if separate && !wake_ok {
+                let msg = format!(
+                    "{} ({})",
+                    tr(
+                        "恢复快捷键已被占用，请更换快捷键",
+                        "Wake shortcut is already in use. Please choose another"
+                    ),
+                    cfg.wake_hotkey.label
+                );
+                self.show_balloon("Veil", &msg);
+            }
         }
 
         fn toggle_veil(&mut self) {
@@ -101,7 +141,18 @@ mod windows_app {
             self.engine.set_active(true);
 
             let display_ids: Vec<u32> = targets.iter().map(|d| d.numeric_id).collect();
-            let window_ids = self.overlay.show(&targets, &cfg);
+            let (window_ids, all_capture_excluded) = self.overlay.show(&targets, &cfg);
+
+            if !all_capture_excluded && !self.warned_capture_affinity {
+                self.warned_capture_affinity = true;
+                self.show_balloon(
+                    "Veil",
+                    tr(
+                        "当前 Windows 版本不支持对截屏隐藏遮罩（需要 Windows 10 2004 或 Windows 11）。",
+                        "Your Windows version does not support WDA_EXCLUDEFROMCAPTURE (requires Windows 10 2004+ / Windows 11).",
+                    ),
+                );
+            }
 
             if cfg.mode == VeilMode::PureBlack && cfg.ddc_dim_backlight {
                 let hmons: Vec<isize> = targets.iter().map(|d| d.hmonitor).collect();
@@ -125,7 +176,7 @@ mod windows_app {
                 cfg.ignore_injected_input,
                 350,
             );
-            self.update_tray_tooltip();
+            self.update_tray_appearance();
         }
 
         fn deactivate_veil(&mut self) {
@@ -139,7 +190,7 @@ mod windows_app {
             let _ = self.engine.clear_recovery();
             let mode = self.engine.config().mode.as_str();
             let _ = self.engine.write_runtime_state(false, mode, &[], &[]);
-            self.update_tray_tooltip();
+            self.update_tray_appearance();
         }
 
         fn update_config(&mut self, cfg: AppConfig) {
@@ -147,22 +198,41 @@ mod windows_app {
             self.apply_hotkeys();
             if self.engine.is_active() {
                 self.activate_veil();
+            } else {
+                self.update_tray_appearance();
             }
         }
 
-        fn update_tray_tooltip(&mut self) {
-            let tip = if self.engine.is_active() {
-                format!("Veil（遮屏中 · {}）", mode_label(self.engine.config().mode))
+        fn update_tray_appearance(&mut self) {
+            let active = self.engine.is_active();
+            let tip = if active {
+                format!(
+                    "{} ({})",
+                    tr("Veil（遮屏中）", "Veil (Active)"),
+                    mode_label(self.engine.config().mode)
+                )
             } else {
-                format!("Veil — 一键息屏与防窥 ({})", self.engine.config().toggle_hotkey.label)
+                format!(
+                    "{} ({})",
+                    tr("Veil — 一键息屏与防窥", "Veil — Instant Screen Blackout"),
+                    self.engine.config().toggle_hotkey.label
+                )
             };
+            self.nid.hIcon = if active {
+                self.icon_active
+            } else {
+                self.icon_idle
+            };
+            self.nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
             copy_wide_fixed(&tip, &mut self.nid.szTip);
             unsafe {
                 let _ = Shell_NotifyIconW(NIM_MODIFY, &self.nid);
             }
         }
 
-        fn show_tray_menu(&mut self) -> bool {
+        /// Builds the popup menu and returns `(owner_hwnd, hmenu)` so `TrackPopupMenu`
+        /// runs WITHOUT holding a `RefCell` borrow (preventing re-entrant BorrowMutError).
+        fn build_tray_menu(&mut self) -> (HWND, HMENU) {
             self.refresh_displays();
             let cfg = self.engine.config().clone();
             let active = self.engine.is_active();
@@ -170,23 +240,51 @@ mod windows_app {
             unsafe {
                 let menu = CreatePopupMenu();
                 let toggle_label = if active {
-                    format!("立即恢复亮屏 ({})", cfg.toggle_hotkey.label)
+                    format!(
+                        "{} ({})",
+                        tr("立即恢复亮屏", "Restore Displays"),
+                        cfg.toggle_hotkey.label
+                    )
                 } else {
-                    format!("一键开启{} ({})", mode_label(cfg.mode), cfg.toggle_hotkey.label)
+                    format!(
+                        "{} {} ({})",
+                        tr("一键开启", "Activate"),
+                        mode_label(cfg.mode),
+                        cfg.toggle_hotkey.label
+                    )
                 };
                 append_item(menu, MENU_TOGGLE, &toggle_label, false);
                 AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
 
-                append_item(menu, MENU_MODE_PURE, "全黑息屏", cfg.mode == VeilMode::PureBlack);
-                append_item(menu, MENU_MODE_STEALTH, "伪装屏保（壁纸/时钟）", cfg.mode == VeilMode::Stealth);
+                append_item(
+                    menu,
+                    MENU_MODE_PURE,
+                    tr("全黑息屏", "Pure Black"),
+                    cfg.mode == VeilMode::PureBlack,
+                );
+                append_item(
+                    menu,
+                    MENU_MODE_STEALTH,
+                    tr("伪装屏保（壁纸/时钟）", "Stealth Screensaver"),
+                    cfg.mode == VeilMode::Stealth,
+                );
                 AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
 
-                append_item(menu, MENU_DISPLAY_ALL, "全部屏幕", cfg.display_scope == DisplayScope::All);
+                append_item(
+                    menu,
+                    MENU_DISPLAY_ALL,
+                    tr("全部屏幕", "All Displays"),
+                    cfg.display_scope == DisplayScope::All,
+                );
                 for (idx, disp) in self.displays.iter().take(8).enumerate() {
                     let label = format!(
                         "{}{} ({})",
                         disp.name,
-                        if disp.is_primary { " [主屏]" } else { "" },
+                        if disp.is_primary {
+                            tr(" [主屏]", " [Main]")
+                        } else {
+                            ""
+                        },
                         disp.resolution_label()
                     );
                     append_item(
@@ -201,39 +299,21 @@ mod windows_app {
                 append_item(
                     menu,
                     MENU_WAKE_SPECIFIC,
-                    "亮屏方式：仅按快捷键",
+                    tr("亮屏方式：仅按快捷键", "Wake: Hotkey Only"),
                     cfg.wake_mode == WakeMode::SpecificKey,
                 );
                 append_item(
                     menu,
                     MENU_WAKE_ANY,
-                    "亮屏方式：敲任意键（忽略 AI 输入）",
+                    tr("亮屏方式：敲任意键（忽略 AI）", "Wake: Any Physical Key"),
                     cfg.wake_mode == WakeMode::AnyPhysicalKey,
                 );
                 AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
 
-                append_item(menu, MENU_SETTINGS, "设置…", false);
-                append_item(menu, MENU_EXIT, "退出 Veil", false);
+                append_item(menu, MENU_SETTINGS, tr("设置…", "Settings…"), false);
+                append_item(menu, MENU_EXIT, tr("退出 Veil", "Quit Veil"), false);
 
-                let mut pt = POINT::default();
-                GetCursorPos(&mut pt);
-                SetForegroundWindow(self.hwnd);
-                let cmd = TrackPopupMenu(
-                    menu,
-                    TPM_RIGHTBUTTON | TPM_BOTTOMALIGN | TPM_NONOTIFY | TPM_RETURNCMD,
-                    pt.x,
-                    pt.y,
-                    0,
-                    self.hwnd,
-                    std::ptr::null(),
-                ) as usize;
-                DestroyMenu(menu);
-
-                if cmd == MENU_SETTINGS {
-                    return true;
-                }
-                self.handle_menu_command(cmd);
-                false
+                (self.hwnd, menu)
             }
         }
 
@@ -272,7 +352,7 @@ mod windows_app {
                         PostQuitMessage(0);
                     }
                 }
-                id if id >= MENU_DISPLAY_BASE && id < MENU_DISPLAY_BASE + 8 => {
+                id if (MENU_DISPLAY_BASE..MENU_DISPLAY_BASE + 8).contains(&id) => {
                     let idx = id - MENU_DISPLAY_BASE;
                     if let Some(disp) = self.displays.get(idx).cloned() {
                         let mut cfg = self.engine.config().clone();
@@ -316,6 +396,9 @@ mod windows_app {
                 return;
             }
 
+            let icon_idle = create_veil_icon(false);
+            let icon_active = create_veil_icon(true);
+
             let hinst = GetModuleHandleW(std::ptr::null());
             let class_w = wide(APP_CLASS);
             let wc = WNDCLASSEXW {
@@ -325,12 +408,12 @@ mod windows_app {
                 cbClsExtra: 0,
                 cbWndExtra: 0,
                 hInstance: hinst,
-                hIcon: std::ptr::null_mut(),
+                hIcon: icon_idle,
                 hCursor: std::ptr::null_mut(),
                 hbrBackground: std::ptr::null_mut(),
                 lpszMenuName: std::ptr::null(),
                 lpszClassName: class_w.as_ptr(),
-                hIconSm: std::ptr::null_mut(),
+                hIconSm: icon_idle,
             };
             RegisterClassExW(&wc);
 
@@ -350,6 +433,8 @@ mod windows_app {
                 std::ptr::null_mut(),
             );
             if hwnd.is_null() {
+                let _ = DestroyIcon(icon_idle);
+                let _ = DestroyIcon(icon_active);
                 return;
             }
 
@@ -359,8 +444,11 @@ mod windows_app {
             nid.uID = TRAY_ICON_ID;
             nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
             nid.uCallbackMessage = WM_TRAYICON;
-            nid.hIcon = LoadIconW(std::ptr::null_mut(), 32512usize as *const u16); // IDI_APPLICATION
-            copy_wide_fixed("Veil — 一键息屏与防窥", &mut nid.szTip);
+            nid.hIcon = icon_idle;
+            copy_wide_fixed(
+                tr("Veil — 一键息屏与防窥", "Veil — Instant Screen Blackout"),
+                &mut nid.szTip,
+            );
             let _ = Shell_NotifyIconW(NIM_ADD, &nid);
 
             let displays = enumerate_displays();
@@ -368,20 +456,25 @@ mod windows_app {
             let state = Rc::new(RefCell::new(AppState {
                 hwnd,
                 settings_hwnd: std::ptr::null_mut(),
+                icon_idle,
+                icon_active,
                 engine,
                 overlay: OverlayManager::new(),
                 ddc: DdcController::new(),
                 displays,
                 nid,
+                warned_capture_affinity: false,
             }));
 
             {
                 let mut st = state.borrow_mut();
                 if st.engine.has_pending_recovery() {
+                    let hmons: Vec<isize> = st.displays.iter().map(|d| d.hmonitor).collect();
+                    st.ddc.recover_monitors(&hmons);
                     let _ = st.engine.clear_recovery();
                 }
                 st.apply_hotkeys();
-                st.update_tray_tooltip();
+                st.update_tray_appearance();
             }
 
             let raw_state = Rc::into_raw(state.clone());
@@ -398,6 +491,8 @@ mod windows_app {
                 st.deactivate_veil();
                 input_native::unregister_hotkeys(hwnd);
                 let _ = Shell_NotifyIconW(NIM_DELETE, &st.nid);
+                let _ = DestroyIcon(st.icon_idle);
+                let _ = DestroyIcon(st.icon_active);
             }
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
             drop(Rc::from_raw(raw_state));
@@ -422,36 +517,69 @@ mod windows_app {
         match msg {
             WM_HOTKEY => {
                 let id = wparam as i32;
-                let mut st = state_rc.borrow_mut();
-                if id == HOTKEY_ID_TOGGLE {
-                    st.toggle_veil();
-                } else if id == HOTKEY_ID_WAKE {
-                    st.deactivate_veil();
+                if let Ok(mut st) = state_rc.try_borrow_mut() {
+                    if id == HOTKEY_ID_TOGGLE {
+                        st.toggle_veil();
+                    } else if id == HOTKEY_ID_WAKE {
+                        st.deactivate_veil();
+                    }
                 }
                 return 0;
             }
             WM_VEIL_WAKE_REQUEST => {
-                state_rc.borrow_mut().deactivate_veil();
+                if let Ok(mut st) = state_rc.try_borrow_mut() {
+                    st.deactivate_veil();
+                }
                 return 0;
             }
+            WM_POWERBROADCAST if wparam == PBT_APMSUSPEND => {
+                if let Ok(mut st) = state_rc.try_borrow_mut() {
+                    st.deactivate_veil();
+                }
+                return TRUE as LRESULT;
+            }
             WM_VEIL_REFRESH => {
-                state_rc.borrow_mut().settings_hwnd = std::ptr::null_mut();
+                if let Ok(mut st) = state_rc.try_borrow_mut() {
+                    st.settings_hwnd = std::ptr::null_mut();
+                }
                 return 0;
             }
             WM_DISPLAYCHANGE => {
-                let mut st = state_rc.borrow_mut();
-                st.refresh_displays();
-                if st.engine.is_active() {
-                    st.activate_veil();
+                if let Ok(mut st) = state_rc.try_borrow_mut() {
+                    st.refresh_displays();
+                    if st.engine.is_active() {
+                        st.activate_veil();
+                    }
                 }
                 return 0;
             }
             WM_TRAYICON => {
                 let event = (lparam & 0xFFFF) as UINT;
                 if event == WM_RBUTTONUP {
-                    let open_settings = state_rc.borrow_mut().show_tray_menu();
-                    if open_settings {
-                        open_settings_for(&state_rc);
+                    // Build menu under a short borrow, then drop borrow BEFORE modal TrackPopupMenu
+                    let menu_pair = state_rc.try_borrow_mut().ok().map(|mut st| st.build_tray_menu());
+                    if let Some((owner_hwnd, menu)) = menu_pair {
+                        let mut pt = POINT::default();
+                        GetCursorPos(&mut pt);
+                        SetForegroundWindow(owner_hwnd);
+                        let cmd = TrackPopupMenu(
+                            menu,
+                            TPM_RIGHTBUTTON | TPM_BOTTOMALIGN | TPM_NONOTIFY | TPM_RETURNCMD,
+                            pt.x,
+                            pt.y,
+                            0,
+                            owner_hwnd,
+                            std::ptr::null(),
+                        ) as usize;
+                        DestroyMenu(menu);
+
+                        if cmd == MENU_SETTINGS {
+                            open_settings_for(&state_rc);
+                        } else if cmd != 0 {
+                            if let Ok(mut st) = state_rc.try_borrow_mut() {
+                                st.handle_menu_command(cmd);
+                            }
+                        }
                     }
                     return 0;
                 } else if event == WM_LBUTTONUP {
@@ -470,9 +598,11 @@ mod windows_app {
     }
 
     fn open_settings_for(state_rc: &Rc<RefCell<AppState>>) {
-        let (owner, cfg, mut settings_hwnd) = {
-            let st = state_rc.borrow();
-            (st.hwnd, st.engine.config().clone(), st.settings_hwnd)
+        let Ok((owner, cfg, mut settings_hwnd, app_icon)) = state_rc
+            .try_borrow()
+            .map(|st| (st.hwnd, st.engine.config().clone(), st.settings_hwnd, st.icon_idle))
+        else {
+            return;
         };
 
         let rc_save = state_rc.clone();
@@ -481,16 +611,23 @@ mod windows_app {
         open_settings_window(
             owner,
             &mut settings_hwnd,
+            app_icon,
             &cfg,
             Box::new(move |new_cfg| {
-                rc_save.borrow_mut().update_config(new_cfg);
+                if let Ok(mut st) = rc_save.try_borrow_mut() {
+                    st.update_config(new_cfg);
+                }
             }),
             Box::new(move || {
-                rc_toggle.borrow_mut().toggle_veil();
+                if let Ok(mut st) = rc_toggle.try_borrow_mut() {
+                    st.toggle_veil();
+                }
             }),
         );
 
-        state_rc.borrow_mut().settings_hwnd = settings_hwnd;
+        if let Ok(mut st) = state_rc.try_borrow_mut() {
+            st.settings_hwnd = settings_hwnd;
+        }
     }
 
     unsafe fn append_item(menu: HMENU, id: usize, text: &str, checked: bool) {
@@ -501,15 +638,19 @@ mod windows_app {
 
     fn copy_wide_fixed<const N: usize>(s: &str, dst: &mut [u16; N]) {
         dst.fill(0);
-        for (slot, ch) in dst.iter_mut().take(N.saturating_sub(1)).zip(s.encode_utf16()) {
+        for (slot, ch) in dst
+            .iter_mut()
+            .take(N.saturating_sub(1))
+            .zip(s.encode_utf16())
+        {
             *slot = ch;
         }
     }
 
     fn mode_label(mode: VeilMode) -> &'static str {
         match mode {
-            VeilMode::PureBlack => "全黑息屏",
-            VeilMode::Stealth => "伪装屏保",
+            VeilMode::PureBlack => tr("全黑息屏", "Pure Black"),
+            VeilMode::Stealth => tr("伪装屏保", "Stealth"),
         }
     }
 }

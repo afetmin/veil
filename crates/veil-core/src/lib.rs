@@ -25,15 +25,17 @@ mod tests {
 
     #[test]
     fn config_roundtrip_utf8_and_fields() {
-        let mut cfg = AppConfig::default();
-        cfg.mode = VeilMode::Stealth;
-        cfg.display_scope = DisplayScope::Selected;
-        cfg.selected_display_ids = vec!["69733248".into(), "DISPLAY2".into()];
-        cfg.wake_mode = WakeMode::AnyPhysicalKey;
-        cfg.stealth_style = StealthStyle::Wallpaper;
-        cfg.stealth_wallpaper_path = "/Users/demo/壁纸/夜空.png".into();
-        cfg.stealth_caption = "系统正在后台运行 · Agent Stealth".into();
-        cfg.stealth_dim_opacity = 0.25;
+        let cfg = AppConfig {
+            mode: VeilMode::Stealth,
+            display_scope: DisplayScope::Selected,
+            selected_display_ids: vec!["69733248".into(), "DISPLAY2".into()],
+            wake_mode: WakeMode::AnyPhysicalKey,
+            stealth_style: StealthStyle::Wallpaper,
+            stealth_wallpaper_path: "/Users/demo/壁纸/夜空.png".into(),
+            stealth_caption: "系统正在后台运行 · Agent Stealth".into(),
+            stealth_dim_opacity: 0.25,
+            ..Default::default()
+        };
 
         let encoded = cfg.to_json_pretty();
         let decoded = AppConfig::from_json_str(&encoded).expect("valid config json");

@@ -89,7 +89,7 @@ private struct DisplayTileView: View {
                         .foregroundStyle(isSelected ? .white : .secondary)
 
                     if display.isMain && !compact {
-                        Text("主屏")
+                        Text(L10n.tr("主屏", "Main"))
                             .font(.system(size: 9, weight: .semibold))
                             .padding(.horizontal, 4)
                             .padding(.vertical, 1)
@@ -108,7 +108,7 @@ private struct DisplayTileView: View {
                     .padding(.horizontal, 5)
 
                 if !compact {
-                    Text(isSelected ? "将遮挡" : "保持亮屏")
+                    Text(isSelected ? L10n.tr("将遮挡", "Veiled") : L10n.tr("保持亮屏", "Visible"))
                         .font(.system(size: 9.5, weight: .medium))
                         .foregroundStyle(isSelected ? .white.opacity(0.68) : .secondary)
                 }
@@ -118,7 +118,7 @@ private struct DisplayTileView: View {
         .onHover { hovering in
             isHovered = hovering
         }
-        .help("\(display.name)（\(display.resolutionLabel)）— 点击切换是否遮挡")
+        .help(L10n.tr("\(display.name)（\(display.resolutionLabel)）— 点击切换是否遮挡", "\(display.name) (\(display.resolutionLabel)) — Click to toggle"))
     }
 
     private var tileFill: AnyShapeStyle {

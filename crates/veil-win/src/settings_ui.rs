@@ -1,7 +1,8 @@
-//! Native Windows 10/11 Dark Mode Settings Window for Veil.
+//! Native Windows 10/11 Dark Mode Settings Window for Veil (DPI-scaled & bilingual).
 #![cfg(windows)]
 
 use crate::displays::{enumerate_displays, WinDisplay};
+use crate::l10n::tr;
 use crate::win32::*;
 use std::mem::size_of;
 use veil_core::{
@@ -15,7 +16,7 @@ const IDC_MODE_PURE: i32 = 1001;
 const IDC_MODE_STEALTH: i32 = 1002;
 const IDC_DDC_CHECK: i32 = 1003;
 const IDC_SCOPE_ALL: i32 = 1010;
-const IDC_DISPLAY_BASE: i32 = 1020; // up to 8 monitors
+const IDC_DISPLAY_BASE: i32 = 1020; // up to 6 monitors
 const IDC_STYLE_COMBO: i32 = 1030;
 const IDC_FIT_COMBO: i32 = 1031;
 const IDC_WALLPAPER_EDIT: i32 = 1032;
@@ -65,9 +66,15 @@ impl Drop for SettingsState {
     }
 }
 
+#[inline]
+fn dpi_scale(val: i32, dpi: i32) -> i32 {
+    (val * dpi + 48) / 96
+}
+
 pub fn open_settings_window(
     owner_hwnd: HWND,
     current_hwnd: &mut HWND,
+    app_icon: HICON,
     config: &AppConfig,
     on_save: Box<dyn Fn(AppConfig)>,
     on_toggle: Box<dyn Fn()>,
@@ -78,6 +85,9 @@ pub fn open_settings_window(
             SetForegroundWindow(*current_hwnd);
             return;
         }
+
+        let dpi = query_system_dpi();
+        let sc = |v: i32| dpi_scale(v, dpi);
 
         let hinst = GetModuleHandleW(std::ptr::null());
         let class_w = wide(SETTINGS_CLASS);
@@ -91,25 +101,25 @@ pub fn open_settings_window(
             cbClsExtra: 0,
             cbWndExtra: 0,
             hInstance: hinst,
-            hIcon: std::ptr::null_mut(),
+            hIcon: app_icon,
             hCursor: LoadCursorW(std::ptr::null_mut(), 32512usize as *const u16),
             hbrBackground: bg_brush,
             lpszMenuName: std::ptr::null(),
             lpszClassName: class_w.as_ptr(),
-            hIconSm: std::ptr::null_mut(),
+            hIconSm: app_icon,
         };
         RegisterClassExW(&wc);
 
-        let title_w = wide("Veil 设置");
+        let title_w = wide(tr("Veil 设置", "Veil Settings"));
         let hwnd = CreateWindowExW(
             0,
             class_w.as_ptr(),
             title_w.as_ptr(),
             WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
-            180,
-            120,
-            560,
-            610,
+            sc(180),
+            sc(120),
+            sc(570),
+            sc(625),
             std::ptr::null_mut(),
             std::ptr::null_mut(),
             hinst,
@@ -119,6 +129,11 @@ pub fn open_settings_window(
             DeleteObject(bg_brush as HGDIOBJ);
             DeleteObject(edit_brush as HGDIOBJ);
             return;
+        }
+
+        if !app_icon.is_null() {
+            SendMessageW(hwnd, WM_SETICON, ICON_SMALL, app_icon as LPARAM);
+            SendMessageW(hwnd, WM_SETICON, ICON_BIG, app_icon as LPARAM);
         }
 
         // Enable native Windows 10/11 dark titlebar
@@ -132,7 +147,7 @@ pub fn open_settings_window(
 
         let font_face = wide("Segoe UI");
         let font = CreateFontW(
-            -14,
+            -sc(14),
             0,
             0,
             0,
@@ -149,7 +164,7 @@ pub fn open_settings_window(
         );
 
         let displays = enumerate_displays();
-        build_controls(hwnd, hinst, font, config, &displays);
+        build_controls(hwnd, hinst, font, dpi, config, &displays);
 
         let state = Box::new(SettingsState {
             owner_hwnd,
@@ -170,10 +185,12 @@ pub fn open_settings_window(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 unsafe fn add_ctrl(
     parent: HWND,
     hinst: HINSTANCE,
     font: HFONT,
+    dpi: i32,
     class: &str,
     text: &str,
     style: DWORD,
@@ -190,48 +207,167 @@ unsafe fn add_ctrl(
         cls.as_ptr(),
         txt.as_ptr(),
         WS_CHILD | WS_VISIBLE | style,
-        x,
-        y,
-        w,
-        h,
+        dpi_scale(x, dpi),
+        dpi_scale(y, dpi),
+        dpi_scale(w, dpi),
+        dpi_scale(h, dpi),
         parent,
         id as isize as HMENU,
         hinst,
         std::ptr::null_mut(),
     );
     SendMessageW(ctrl, WM_SETFONT, font as WPARAM, TRUE as LPARAM);
+    if matches!(class, "BUTTON" | "COMBOBOX" | "EDIT") {
+        apply_dark_theme(ctrl);
+    }
     ctrl
+}
+
+unsafe fn sync_display_checkboxes_enabled(hwnd: HWND, count: usize, all_checked: bool) {
+    for idx in 0..count.min(6) {
+        let ctrl = GetDlgItem(hwnd, IDC_DISPLAY_BASE + idx as i32);
+        if !ctrl.is_null() {
+            if all_checked {
+                SendMessageW(ctrl, BM_SETCHECK, BST_CHECKED, 0);
+            }
+            EnableWindow(ctrl, if all_checked { FALSE } else { TRUE });
+        }
+    }
 }
 
 unsafe fn build_controls(
     hwnd: HWND,
     hinst: HINSTANCE,
     font: HFONT,
+    dpi: i32,
     cfg: &AppConfig,
     displays: &[WinDisplay],
 ) {
     let mut y = 16;
 
     // Section 1: Mode
-    add_ctrl(hwnd, hinst, font, "STATIC", "一、遮屏方式（AI 和远程软件始终照常看清并操作）", 0, 20, y, 500, 20, 0);
+    add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "STATIC",
+        tr(
+            "一、遮屏方式（AI 和远程软件始终照常看清并操作）",
+            "1. Blackout Mode (invisible to AI Agents & remote tools)",
+        ),
+        0,
+        20,
+        y,
+        515,
+        20,
+        0,
+    );
     y += 24;
-    let r_pure = add_ctrl(hwnd, hinst, font, "BUTTON", "全黑息屏（推荐）", BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP, 24, y, 155, 22, IDC_MODE_PURE);
-    let r_stealth = add_ctrl(hwnd, hinst, font, "BUTTON", "伪装屏保（显示壁纸、时钟或纯色）", BS_AUTORADIOBUTTON, 185, y, 310, 22, IDC_MODE_STEALTH);
+    let r_pure = add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "BUTTON",
+        tr("全黑息屏（推荐）", "Pure Black (Recommended)"),
+        BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP,
+        24,
+        y,
+        195,
+        22,
+        IDC_MODE_PURE,
+    );
+    let r_stealth = add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "BUTTON",
+        tr("伪装屏保（壁纸/时钟/纯色）", "Stealth Screensaver (Wallpaper/Clock)"),
+        BS_AUTORADIOBUTTON,
+        225,
+        y,
+        305,
+        22,
+        IDC_MODE_STEALTH,
+    );
     SendMessageW(
-        if cfg.mode == VeilMode::PureBlack { r_pure } else { r_stealth },
+        if cfg.mode == VeilMode::PureBlack {
+            r_pure
+        } else {
+            r_stealth
+        },
         BM_SETCHECK,
         BST_CHECKED,
         0,
     );
     y += 28;
-    let ddc = add_ctrl(hwnd, hinst, font, "BUTTON", "全黑息屏时同步关闭屏幕背光（防漏光，亮屏后自动还原亮度）", BS_AUTOCHECKBOX | WS_TABSTOP, 24, y, 490, 22, IDC_DDC_CHECK);
-    SendMessageW(ddc, BM_SETCHECK, if cfg.ddc_dim_backlight { BST_CHECKED } else { BST_UNCHECKED }, 0);
+    let ddc = add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "BUTTON",
+        tr(
+            "全黑息屏时同步关闭屏幕背光（DDC/CI，亮屏后自动还原亮度）",
+            "Dim monitor backlight via DDC/CI in Pure Black (auto-restores on wake)",
+        ),
+        BS_AUTOCHECKBOX | WS_TABSTOP,
+        24,
+        y,
+        510,
+        22,
+        IDC_DDC_CHECK,
+    );
+    SendMessageW(
+        ddc,
+        BM_SETCHECK,
+        if cfg.ddc_dim_backlight {
+            BST_CHECKED
+        } else {
+            BST_UNCHECKED
+        },
+        0,
+    );
 
     // Section 2: Displays
     y += 34;
-    add_ctrl(hwnd, hinst, font, "STATIC", "二、选择遮挡屏幕", 0, 20, y, 140, 20, 0);
-    let all_chk = add_ctrl(hwnd, hinst, font, "BUTTON", "全部屏幕", BS_AUTOCHECKBOX | WS_TABSTOP, 165, y - 1, 120, 22, IDC_SCOPE_ALL);
-    SendMessageW(all_chk, BM_SETCHECK, if cfg.display_scope == DisplayScope::All { BST_CHECKED } else { BST_UNCHECKED }, 0);
+    add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "STATIC",
+        tr("二、选择遮挡屏幕", "2. Target Displays"),
+        0,
+        20,
+        y,
+        150,
+        20,
+        0,
+    );
+    let all_chk = add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "BUTTON",
+        tr("全部屏幕", "All Displays"),
+        BS_AUTOCHECKBOX | WS_TABSTOP,
+        175,
+        y - 1,
+        130,
+        22,
+        IDC_SCOPE_ALL,
+    );
+    let is_all = cfg.display_scope == DisplayScope::All;
+    SendMessageW(
+        all_chk,
+        BM_SETCHECK,
+        if is_all { BST_CHECKED } else { BST_UNCHECKED },
+        0,
+    );
     y += 26;
 
     for (idx, disp) in displays.iter().take(6).enumerate() {
@@ -240,34 +376,91 @@ unsafe fn build_controls(
         let label = format!(
             "{}{} ({})",
             disp.name,
-            if disp.is_primary { " [主屏]" } else { "" },
+            if disp.is_primary {
+                tr(" [主屏]", " [Main]")
+            } else {
+                ""
+            },
             disp.resolution_label()
         );
         let chk = add_ctrl(
             hwnd,
             hinst,
             font,
+            dpi,
             "BUTTON",
             &label,
             BS_AUTOCHECKBOX | WS_TABSTOP,
-            24 + col * 255,
+            24 + col * 260,
             y + row * 24,
-            245,
+            250,
             22,
             IDC_DISPLAY_BASE + idx as i32,
         );
         let checked = cfg.should_veil_display(&disp.id);
-        SendMessageW(chk, BM_SETCHECK, if checked { BST_CHECKED } else { BST_UNCHECKED }, 0);
+        SendMessageW(
+            chk,
+            BM_SETCHECK,
+            if checked { BST_CHECKED } else { BST_UNCHECKED },
+            0,
+        );
     }
-    let rows = ((displays.len().min(6) + 1) / 2).max(1) as i32;
+    sync_display_checkboxes_enabled(hwnd, displays.len(), is_all);
+    let rows = displays.len().min(6).div_ceil(2).max(1) as i32;
     y += rows * 24 + 12;
 
     // Section 3: Stealth Appearance
-    add_ctrl(hwnd, hinst, font, "STATIC", "三、伪装画面（仅在「伪装屏保」下生效）", 0, 20, y, 360, 20, 0);
+    add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "STATIC",
+        tr(
+            "三、伪装画面（仅在「伪装屏保」下生效）",
+            "3. Stealth Appearance (Stealth Mode only)",
+        ),
+        0,
+        20,
+        y,
+        400,
+        20,
+        0,
+    );
     y += 24;
-    add_ctrl(hwnd, hinst, font, "STATIC", "风格：", 0, 24, y + 3, 50, 20, 0);
-    let style_cb = add_ctrl(hwnd, hinst, font, "COMBOBOX", "", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 80, y, 150, 120, IDC_STYLE_COMBO);
-    for item in ["自定义壁纸", "极简时钟", "纯色背景"] {
+    add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "STATIC",
+        tr("风格：", "Style:"),
+        0,
+        24,
+        y + 3,
+        52,
+        20,
+        0,
+    );
+    let style_cb = add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "COMBOBOX",
+        "",
+        CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP,
+        82,
+        y,
+        155,
+        120,
+        IDC_STYLE_COMBO,
+    );
+    for item in [
+        tr("自定义壁纸", "Wallpaper"),
+        tr("极简时钟", "Minimal Clock"),
+        tr("纯色背景", "Solid Color"),
+    ] {
         let w = wide(item);
         SendMessageW(style_cb, CB_ADDSTRING, 0, w.as_ptr() as LPARAM);
     }
@@ -278,9 +471,39 @@ unsafe fn build_controls(
     };
     SendMessageW(style_cb, CB_SETCURSEL, style_idx, 0);
 
-    add_ctrl(hwnd, hinst, font, "STATIC", "显示：", 0, 250, y + 3, 50, 20, 0);
-    let fit_cb = add_ctrl(hwnd, hinst, font, "COMBOBOX", "", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 305, y, 150, 120, IDC_FIT_COMBO);
-    for item in ["铺满屏幕", "完整显示", "原始大小"] {
+    add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "STATIC",
+        tr("显示：", "Fit:"),
+        0,
+        255,
+        y + 3,
+        52,
+        20,
+        0,
+    );
+    let fit_cb = add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "COMBOBOX",
+        "",
+        CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP,
+        310,
+        y,
+        155,
+        120,
+        IDC_FIT_COMBO,
+    );
+    for item in [
+        tr("铺满屏幕", "Fill Screen"),
+        tr("完整显示", "Fit"),
+        tr("原始大小", "Center"),
+    ] {
         let w = wide(item);
         SendMessageW(fit_cb, CB_ADDSTRING, 0, w.as_ptr() as LPARAM);
     }
@@ -292,26 +515,181 @@ unsafe fn build_controls(
     SendMessageW(fit_cb, CB_SETCURSEL, fit_idx, 0);
 
     y += 32;
-    add_ctrl(hwnd, hinst, font, "STATIC", "壁纸：", 0, 24, y + 3, 50, 20, 0);
-    add_ctrl(hwnd, hinst, font, "EDIT", &cfg.stealth_wallpaper_path, WS_BORDER | ES_AUTOHSCROLL | WS_TABSTOP, 80, y, 345, 24, IDC_WALLPAPER_EDIT);
-    add_ctrl(hwnd, hinst, font, "BUTTON", "选择…", BS_PUSHBUTTON | WS_TABSTOP, 435, y - 1, 80, 26, IDC_WALLPAPER_BROWSE);
+    add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "STATIC",
+        tr("壁纸：", "Image:"),
+        0,
+        24,
+        y + 3,
+        52,
+        20,
+        0,
+    );
+    add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "EDIT",
+        &cfg.stealth_wallpaper_path,
+        WS_BORDER | ES_AUTOHSCROLL | WS_TABSTOP,
+        82,
+        y,
+        350,
+        24,
+        IDC_WALLPAPER_EDIT,
+    );
+    add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "BUTTON",
+        tr("选择…", "Browse…"),
+        BS_PUSHBUTTON | WS_TABSTOP,
+        442,
+        y - 1,
+        82,
+        26,
+        IDC_WALLPAPER_BROWSE,
+    );
 
     y += 32;
-    add_ctrl(hwnd, hinst, font, "STATIC", "颜色：", 0, 24, y + 3, 50, 20, 0);
-    add_ctrl(hwnd, hinst, font, "EDIT", &cfg.stealth_solid_color, WS_BORDER | ES_AUTOHSCROLL | WS_TABSTOP, 80, y, 110, 24, IDC_COLOR_EDIT);
-    let clk = add_ctrl(hwnd, hinst, font, "BUTTON", "显示时间与日期", BS_AUTOCHECKBOX | WS_TABSTOP, 215, y + 1, 150, 22, IDC_CLOCK_CHECK);
-    SendMessageW(clk, BM_SETCHECK, if cfg.stealth_show_clock { BST_CHECKED } else { BST_UNCHECKED }, 0);
+    add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "STATIC",
+        tr("颜色：", "Color:"),
+        0,
+        24,
+        y + 3,
+        52,
+        20,
+        0,
+    );
+    add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "EDIT",
+        &cfg.stealth_solid_color,
+        WS_BORDER | ES_AUTOHSCROLL | WS_TABSTOP,
+        82,
+        y,
+        112,
+        24,
+        IDC_COLOR_EDIT,
+    );
+    let clk = add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "BUTTON",
+        tr("显示时间与日期", "Show Clock & Date"),
+        BS_AUTOCHECKBOX | WS_TABSTOP,
+        215,
+        y + 1,
+        180,
+        22,
+        IDC_CLOCK_CHECK,
+    );
+    SendMessageW(
+        clk,
+        BM_SETCHECK,
+        if cfg.stealth_show_clock {
+            BST_CHECKED
+        } else {
+            BST_UNCHECKED
+        },
+        0,
+    );
 
     y += 32;
-    add_ctrl(hwnd, hinst, font, "STATIC", "提示语：", 0, 24, y + 3, 55, 20, 0);
-    add_ctrl(hwnd, hinst, font, "EDIT", &cfg.stealth_caption, WS_BORDER | ES_AUTOHSCROLL | WS_TABSTOP, 80, y, 435, 24, IDC_CAPTION_EDIT);
+    add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "STATIC",
+        tr("提示语：", "Caption:"),
+        0,
+        24,
+        y + 3,
+        58,
+        20,
+        0,
+    );
+    add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "EDIT",
+        &cfg.stealth_caption,
+        WS_BORDER | ES_AUTOHSCROLL | WS_TABSTOP,
+        82,
+        y,
+        442,
+        24,
+        IDC_CAPTION_EDIT,
+    );
 
     // Section 4: Hotkey & Wake
     y += 38;
-    add_ctrl(hwnd, hinst, font, "STATIC", "四、快捷键与恢复亮屏（移动鼠标不亮屏，防误触）", 0, 20, y, 490, 20, 0);
+    add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "STATIC",
+        tr(
+            "四、快捷键与恢复亮屏（移动鼠标不亮屏，防误触）",
+            "4. Hotkey & Wake (mouse never wakes the display)",
+        ),
+        0,
+        20,
+        y,
+        500,
+        20,
+        0,
+    );
     y += 24;
-    add_ctrl(hwnd, hinst, font, "STATIC", "开启 / 恢复快捷键：", 0, 24, y + 3, 130, 20, 0);
-    let hk_cb = add_ctrl(hwnd, hinst, font, "COMBOBOX", "", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 160, y, 210, 140, IDC_HOTKEY_COMBO);
+    add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "STATIC",
+        tr("开启 / 恢复快捷键：", "Toggle Shortcut:"),
+        0,
+        24,
+        y + 3,
+        135,
+        20,
+        0,
+    );
+    let hk_cb = add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "COMBOBOX",
+        "",
+        CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP,
+        165,
+        y,
+        210,
+        140,
+        IDC_HOTKEY_COMBO,
+    );
     let mut selected_hk = 0usize;
     for (idx, (label, vk, mods)) in HOTKEY_PRESETS.iter().enumerate() {
         let w = wide(label);
@@ -323,23 +701,107 @@ unsafe fn build_controls(
     SendMessageW(hk_cb, CB_SETCURSEL, selected_hk, 0);
 
     y += 32;
-    let w_spec = add_ctrl(hwnd, hinst, font, "BUTTON", "仅按快捷键亮屏（推荐）", BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP, 24, y, 190, 22, IDC_WAKE_SPECIFIC);
-    let w_any = add_ctrl(hwnd, hinst, font, "BUTTON", "敲任意键亮屏（自动忽略 AI 输入）", BS_AUTORADIOBUTTON, 220, y, 300, 22, IDC_WAKE_ANY);
+    let w_spec = add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "BUTTON",
+        tr("仅按快捷键亮屏（推荐）", "Hotkey Only (Recommended)"),
+        BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP,
+        24,
+        y,
+        215,
+        22,
+        IDC_WAKE_SPECIFIC,
+    );
+    let w_any = add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "BUTTON",
+        tr(
+            "敲任意键亮屏（自动忽略 AI 输入）",
+            "Any Physical Key (ignores AI input)",
+        ),
+        BS_AUTORADIOBUTTON,
+        245,
+        y,
+        285,
+        22,
+        IDC_WAKE_ANY,
+    );
     SendMessageW(
-        if cfg.wake_mode == WakeMode::AnyPhysicalKey { w_any } else { w_spec },
+        if cfg.wake_mode == WakeMode::AnyPhysicalKey {
+            w_any
+        } else {
+            w_spec
+        },
         BM_SETCHECK,
         BST_CHECKED,
         0,
     );
 
     y += 28;
-    let auto_chk = add_ctrl(hwnd, hinst, font, "BUTTON", "开机自动启动 Veil（随时连按 3 次 Esc 可强制亮屏）", BS_AUTOCHECKBOX | WS_TABSTOP, 24, y, 460, 22, IDC_AUTOSTART_CHECK);
-    SendMessageW(auto_chk, BM_SETCHECK, if is_autostart_enabled() { BST_CHECKED } else { BST_UNCHECKED }, 0);
+    let auto_chk = add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "BUTTON",
+        tr(
+            "开机自动启动 Veil（随时连按 3 次 Esc 可强制亮屏）",
+            "Launch at startup (triple-Esc always force-restores)",
+        ),
+        BS_AUTOCHECKBOX | WS_TABSTOP,
+        24,
+        y,
+        490,
+        22,
+        IDC_AUTOSTART_CHECK,
+    );
+    SendMessageW(
+        auto_chk,
+        BM_SETCHECK,
+        if is_autostart_enabled() {
+            BST_CHECKED
+        } else {
+            BST_UNCHECKED
+        },
+        0,
+    );
 
     // Bottom buttons
     y += 42;
-    add_ctrl(hwnd, hinst, font, "BUTTON", "保存并应用", BS_PUSHBUTTON | WS_TABSTOP, 295, y, 105, 32, IDC_BTN_SAVE);
-    add_ctrl(hwnd, hinst, font, "BUTTON", "一键开启 / 恢复", BS_PUSHBUTTON | WS_TABSTOP, 410, y, 115, 32, IDC_BTN_TOGGLE);
+    add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "BUTTON",
+        tr("保存并应用", "Save & Apply"),
+        BS_PUSHBUTTON | WS_TABSTOP,
+        295,
+        y,
+        110,
+        32,
+        IDC_BTN_SAVE,
+    );
+    add_ctrl(
+        hwnd,
+        hinst,
+        font,
+        dpi,
+        "BUTTON",
+        tr("一键开启 / 恢复", "Toggle Veil"),
+        BS_PUSHBUTTON | WS_TABSTOP,
+        415,
+        y,
+        115,
+        32,
+        IDC_BTN_TOGGLE,
+    );
 }
 
 unsafe extern "system" fn settings_wnd_proc(
@@ -359,7 +821,7 @@ unsafe extern "system" fn settings_wnd_proc(
                 return st.bg_brush as LRESULT;
             }
         }
-        WM_CTLCOLOREDIT => {
+        WM_CTLCOLOREDIT | WM_CTLCOLORLISTBOX => {
             if let Some(st) = state_ptr.as_ref() {
                 let hdc = wparam as HDC;
                 SetTextColor(hdc, rgb(240, 242, 248));
@@ -369,8 +831,13 @@ unsafe extern "system" fn settings_wnd_proc(
         }
         WM_COMMAND => {
             let id = (wparam & 0xFFFF) as i32;
-            if let Some(st) = state_ptr.as_ref() {
+            if let Some(st) = state_ptr.as_mut() {
                 match id {
+                    IDC_SCOPE_ALL => {
+                        let all_checked = is_checked(hwnd, IDC_SCOPE_ALL);
+                        sync_display_checkboxes_enabled(hwnd, st.displays.len(), all_checked);
+                        return 0;
+                    }
                     IDC_WALLPAPER_BROWSE => {
                         if let Some(path) = browse_wallpaper_file(hwnd) {
                             let w = wide(&path);
@@ -380,6 +847,7 @@ unsafe extern "system" fn settings_wnd_proc(
                     }
                     IDC_BTN_SAVE => {
                         let cfg = read_config_from_controls(hwnd, &st.base_config, &st.displays);
+                        st.base_config = cfg.clone();
                         let autostart = is_checked(hwnd, IDC_AUTOSTART_CHECK);
                         set_autostart(autostart);
                         (st.on_save)(cfg);
@@ -387,6 +855,7 @@ unsafe extern "system" fn settings_wnd_proc(
                     }
                     IDC_BTN_TOGGLE => {
                         let cfg = read_config_from_controls(hwnd, &st.base_config, &st.displays);
+                        st.base_config = cfg.clone();
                         (st.on_save)(cfg);
                         (st.on_toggle)();
                         return 0;
@@ -501,10 +970,12 @@ unsafe fn read_config_from_controls(
 
 unsafe fn browse_wallpaper_file(owner: HWND) -> Option<String> {
     let mut file_buf = [0u16; 1024];
-    let filter: Vec<u16> = "图片文件 (*.png;*.jpg;*.jpeg;*.bmp)\0*.png;*.jpg;*.jpeg;*.bmp\0所有文件 (*.*)\0*.*\0\0"
-        .encode_utf16()
-        .collect();
-    let title = wide("选择伪装壁纸图片");
+    let filter_str = tr(
+        "图片文件 (*.png;*.jpg;*.jpeg;*.bmp)\0*.png;*.jpg;*.jpeg;*.bmp\0所有文件 (*.*)\0*.*\0\0",
+        "Image Files (*.png;*.jpg;*.jpeg;*.bmp)\0*.png;*.jpg;*.jpeg;*.bmp\0All Files (*.*)\0*.*\0\0",
+    );
+    let filter: Vec<u16> = filter_str.encode_utf16().collect();
+    let title = wide(tr("选择伪装壁纸图片", "Choose Stealth Wallpaper"));
 
     let mut ofn: OPENFILENAMEW = std::mem::zeroed();
     ofn.lStructSize = size_of::<OPENFILENAMEW>() as DWORD;

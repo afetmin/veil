@@ -9,6 +9,8 @@ final class VeilController: ObservableObject {
     @Published private(set) var activeDisplayCount: Int = 0
     @Published private(set) var activeOverlayWindowIDs: [UInt32] = []
     @Published private(set) var hasInputMonitoring: Bool = InputMonitor.hasInputMonitoringPermission
+    @Published private(set) var toggleHotkeyConflict: Bool = false
+    @Published private(set) var wakeHotkeyConflict: Bool = false
     @Published var launchAtLogin: Bool = false
 
     let displayManager = DisplayManager()
@@ -19,6 +21,8 @@ final class VeilController: ObservableObject {
 
     private var sigIntSource: DispatchSourceSignal?
     private var sigTermSource: DispatchSourceSignal?
+    private var workspaceObservers: [NSObjectProtocol] = []
+    private var distributedObservers: [NSObjectProtocol] = []
 
     var runtimePath: String { core.runtimePath }
     var configPath: String { core.configPath }
@@ -38,11 +42,13 @@ final class VeilController: ObservableObject {
         wireCallbacks()
         applyHotkeys()
         installSignalHandlers()
+        installSystemSafetyObservers()
     }
 
     func shutdown() {
         deactivateVeil()
         inputMonitor.stopPhysicalKeyboardListening()
+        removeSystemSafetyObservers()
     }
 
     func refreshPermissions() {
@@ -54,6 +60,10 @@ final class VeilController: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
             self?.refreshPermissions()
         }
+    }
+
+    func setHotkeysSuspended(_ suspended: Bool) {
+        inputMonitor.setHotkeysSuspended(suspended)
     }
 
     func updateConfig(_ mutate: (inout VeilConfig) -> Void) {
@@ -96,7 +106,7 @@ final class VeilController: ObservableObject {
                 if let idx = cfg.selectedDisplayIds.firstIndex(of: displayID) {
                     cfg.selectedDisplayIds.remove(at: idx)
                     if cfg.selectedDisplayIds.isEmpty {
-                        // Never allow empty selection; keep at least this display or switch to All
+                        // Never allow empty selection; keep at least this display
                         cfg.selectedDisplayIds = [displayID]
                     }
                 } else {
@@ -141,6 +151,9 @@ final class VeilController: ObservableObject {
 
         applyActiveVeil()
 
+        // Always arm zero-permission emergency restore hotkey (⌃⌥⌘⎋) while active
+        inputMonitor.setEmergencyHotKeyActive(true)
+
         // Start physical-only keyboard listener if permission is available
         refreshPermissions()
         inputMonitor.startPhysicalKeyboardListening(graceSeconds: 0.35)
@@ -155,6 +168,7 @@ final class VeilController: ObservableObject {
 
         gammaController.restoreAll()
         stealthManager.hideAll(fadeDurationMs: config.fadeDurationMs)
+        inputMonitor.setEmergencyHotKeyActive(false)
         inputMonitor.stopPhysicalKeyboardListening()
 
         core.clearRecovery()
@@ -214,10 +228,15 @@ final class VeilController: ObservableObject {
             self.deactivateVeil()
         }
 
+        inputMonitor.onEmergencyHotKey = { [weak self] in
+            guard let self, self.isActive else { return }
+            self.deactivateVeil()
+        }
+
         inputMonitor.onPhysicalKeyDown = { [weak self] hidUsage in
             guard let self, self.isActive else { return }
 
-            // Emergency triple-Esc always wakes regardless of wake mode (USB HID Escape = 0x29)
+            // Emergency triple-Esc always wakes when Input Monitoring is granted (USB HID Escape = 0x29)
             if hidUsage == 0x29 {
                 let nowMs = UInt64(Date().timeIntervalSince1970 * 1000)
                 if self.core.registerEscapePress(nowMs: nowMs) {
@@ -242,11 +261,59 @@ final class VeilController: ObservableObject {
 
     private func applyHotkeys() {
         let enableSeparate = (config.wakeMode == .specificKey && config.useSeparateWakeHotkey)
-        inputMonitor.updateHotkeys(
+        let result = inputMonitor.updateHotkeys(
             toggle: config.toggleHotkey,
             wake: config.wakeHotkey,
             enableSeparateWake: enableSeparate
         )
+        toggleHotkeyConflict = !result.toggleRegistered
+        wakeHotkeyConflict = enableSeparate && !result.wakeRegistered
+    }
+
+    private func installSystemSafetyObservers() {
+        // Auto-restore displays before sleep, screen sleep, fast user switch, or screen lock
+        // so the macOS Lock Screen is never kept blacked out while Secure Input blocks hotkeys.
+        let wsCenter = NSWorkspace.shared.notificationCenter
+        let wsNames: [NSNotification.Name] = [
+            NSWorkspace.willSleepNotification,
+            NSWorkspace.screensDidSleepNotification,
+            NSWorkspace.sessionDidResignActiveNotification
+        ]
+        for name in wsNames {
+            let token = wsCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self, self.isActive else { return }
+                    self.deactivateVeil()
+                }
+            }
+            workspaceObservers.append(token)
+        }
+
+        let lockToken = DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("com.apple.screenIsLocked"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.isActive else { return }
+                self.deactivateVeil()
+            }
+        }
+        distributedObservers.append(lockToken)
+    }
+
+    private func removeSystemSafetyObservers() {
+        let wsCenter = NSWorkspace.shared.notificationCenter
+        for token in workspaceObservers {
+            wsCenter.removeObserver(token)
+        }
+        workspaceObservers.removeAll()
+
+        let distCenter = DistributedNotificationCenter.default()
+        for token in distributedObservers {
+            distCenter.removeObserver(token)
+        }
+        distributedObservers.removeAll()
     }
 
     private func installSignalHandlers() {

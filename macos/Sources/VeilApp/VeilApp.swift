@@ -24,10 +24,13 @@ enum AppActivationPolicy {
 @main
 @MainActor
 final class VeilAppDelegate: NSObject, NSApplicationDelegate {
+    private static let reopenNotification = Notification.Name("com.veil.screenveil.reopen")
+
     private var statusItem: NSStatusItem!
     private var popover: NSPopover!
     private var controller: VeilController!
     private var cancellables: Set<AnyCancellable> = []
+    private var reopenObserver: NSObjectProtocol?
 
     static func main() {
         let app = NSApplication.shared
@@ -37,11 +40,36 @@ final class VeilAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Single-instance guard: if Veil is already running, surface its Settings window and exit.
+        if let bundleID = Bundle.main.bundleIdentifier {
+            let myPID = ProcessInfo.processInfo.processIdentifier
+            let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+                .filter { $0.processIdentifier != myPID && !$0.isTerminated }
+            if !others.isEmpty {
+                DistributedNotificationCenter.default().post(
+                    name: Self.reopenNotification,
+                    object: nil
+                )
+                NSApp.terminate(nil)
+                return
+            }
+        }
+
         NSApp.setActivationPolicy(.accessory)
 
         controller = VeilController()
         setupStatusItem()
         setupPopover()
+
+        reopenObserver = DistributedNotificationCenter.default().addObserver(
+            forName: Self.reopenNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.openSettingsWindow(tab: nil)
+            }
+        }
 
         controller.$isActive
             .receive(on: RunLoop.main)
@@ -52,6 +80,10 @@ final class VeilAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        if let reopenObserver {
+            DistributedNotificationCenter.default().removeObserver(reopenObserver)
+            self.reopenObserver = nil
+        }
         controller?.shutdown()
     }
 
@@ -74,7 +106,9 @@ final class VeilAppDelegate: NSObject, NSApplicationDelegate {
             configured.isTemplate = true
             button.image = configured
         }
-        button.toolTip = active ? "Veil（遮屏中）— 点击管理" : "Veil — 一键息屏与防窥"
+        button.toolTip = active
+            ? L10n.tr("Veil（遮屏中）— 点击管理", "Veil (Active) — Click to manage")
+            : L10n.tr("Veil — 一键息屏与防窥", "Veil — Instant Screen Blackout & Privacy")
     }
 
     private func setupPopover() {

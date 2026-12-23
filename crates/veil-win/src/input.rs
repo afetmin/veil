@@ -84,30 +84,32 @@ pub mod native {
         toggle: &HotkeySpec,
         wake: Option<&HotkeySpec>,
         enable_separate_wake: bool,
-    ) {
+    ) -> (bool, bool) {
         unsafe {
             let _ = UnregisterHotKey(hwnd, HOTKEY_ID_TOGGLE);
             let _ = UnregisterHotKey(hwnd, HOTKEY_ID_WAKE);
 
-            let _ = RegisterHotKey(
+            let toggle_ok = RegisterHotKey(
                 hwnd,
                 HOTKEY_ID_TOGGLE,
                 win_modifiers(toggle.modifiers),
                 toggle.key_code,
-            );
+            ) != 0;
 
+            let mut wake_ok = true;
             if enable_separate_wake {
                 if let Some(wake_spec) = wake {
                     if wake_spec != toggle {
-                        let _ = RegisterHotKey(
+                        wake_ok = RegisterHotKey(
                             hwnd,
                             HOTKEY_ID_WAKE,
                             win_modifiers(wake_spec.modifiers),
                             wake_spec.key_code,
-                        );
+                        ) != 0;
                     }
                 }
             }
+            (toggle_ok, wake_ok)
         }
     }
 

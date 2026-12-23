@@ -65,7 +65,7 @@ impl OverlayManager {
         }
     }
 
-    pub fn show(&mut self, displays: &[WinDisplay], config: &AppConfig) -> Vec<u32> {
+    pub fn show(&mut self, displays: &[WinDisplay], config: &AppConfig) -> (Vec<u32>, bool) {
         self.hide_all();
         self.ensure_class_registered();
 
@@ -74,6 +74,7 @@ impl OverlayManager {
         let title_w = wide("Veil");
 
         let mut hwnd_ids = Vec::with_capacity(displays.len());
+        let mut all_capture_excluded = true;
 
         for display in displays {
             let mut image: *mut GpImage = std::ptr::null_mut();
@@ -129,7 +130,9 @@ impl OverlayManager {
                 SetWindowLongPtrW(hwnd, GWLP_USERDATA, state_ptr as isize);
 
                 // Exclude from all Windows compositor screen-capture APIs (BitBlt, DXGI, WGC, OBS, RustDesk)
-                let _ = SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
+                if SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) == 0 {
+                    all_capture_excluded = false;
+                }
                 let _ = SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
 
                 SetWindowPos(
@@ -155,7 +158,7 @@ impl OverlayManager {
             }
         }
 
-        hwnd_ids
+        (hwnd_ids, all_capture_excluded)
     }
 
     pub fn hide_all(&mut self) {
@@ -307,20 +310,31 @@ unsafe fn paint_overlay(hdc: HDC, rc: &RECT, state: &OverlayPaintState) {
     let font_face = wide("Segoe UI");
 
     let center_y = h / 2;
+    let scale = (h as f32 / 1080.0).clamp(0.75, 2.5);
+    let px = |v: i32| ((v as f32) * scale).round() as i32;
 
     if show_clock {
         let mut st = SYSTEMTIME::default();
         GetLocalTime(&mut st);
         let time_str = format!("{:02}:{:02}", st.wHour, st.wMinute);
-        let date_str = format!(
-            "{}月{}日 {}",
-            st.wMonth,
-            st.wDay,
-            weekday_zh(st.wDayOfWeek)
-        );
+        let date_str = if crate::l10n::is_chinese() {
+            format!(
+                "{}月{}日 {}",
+                st.wMonth,
+                st.wDay,
+                weekday_zh(st.wDayOfWeek)
+            )
+        } else {
+            format!(
+                "{}, {} {}",
+                weekday_en(st.wDayOfWeek),
+                month_en(st.wMonth),
+                st.wDay
+            )
+        };
 
         let clock_font = CreateFontW(
-            -112,
+            -px(112),
             0,
             0,
             0,
@@ -339,9 +353,9 @@ unsafe fn paint_overlay(hdc: HDC, rc: &RECT, state: &OverlayPaintState) {
         SetTextColor(hdc, rgb(240, 242, 248));
         let mut time_rc = RECT {
             left: 0,
-            top: center_y - 90,
+            top: center_y - px(90),
             right: w,
-            bottom: center_y + 30,
+            bottom: center_y + px(30),
         };
         let time_w = wide(&time_str);
         DrawTextW(
@@ -355,7 +369,7 @@ unsafe fn paint_overlay(hdc: HDC, rc: &RECT, state: &OverlayPaintState) {
         DeleteObject(clock_font as HGDIOBJ);
 
         let date_font = CreateFontW(
-            -24,
+            -px(24),
             0,
             0,
             0,
@@ -374,9 +388,9 @@ unsafe fn paint_overlay(hdc: HDC, rc: &RECT, state: &OverlayPaintState) {
         SetTextColor(hdc, rgb(180, 188, 204));
         let mut date_rc = RECT {
             left: 0,
-            top: center_y + 34,
+            top: center_y + px(34),
             right: w,
-            bottom: center_y + 74,
+            bottom: center_y + px(74),
         };
         let date_w = wide(&date_str);
         DrawTextW(
@@ -392,7 +406,7 @@ unsafe fn paint_overlay(hdc: HDC, rc: &RECT, state: &OverlayPaintState) {
 
     if !caption.is_empty() {
         let cap_font = CreateFontW(
-            -20,
+            -px(20),
             0,
             0,
             0,
@@ -410,15 +424,16 @@ unsafe fn paint_overlay(hdc: HDC, rc: &RECT, state: &OverlayPaintState) {
         let old_font = SelectObject(hdc, cap_font as HGDIOBJ);
         SetTextColor(hdc, rgb(206, 214, 226));
         let top = if show_clock {
-            center_y + 92
+            center_y + px(92)
         } else {
-            center_y - 20
+            center_y - px(20)
         };
+        let pad_x = px(48);
         let mut cap_rc = RECT {
-            left: 48,
+            left: pad_x,
             top,
-            right: w - 48,
-            bottom: top + 40,
+            right: w - pad_x,
+            bottom: top + px(40),
         };
         let cap_w = wide(caption);
         DrawTextW(
@@ -443,6 +458,39 @@ fn weekday_zh(dow: u16) -> &'static str {
         4 => "星期四",
         5 => "星期五",
         6 => "星期六",
+        _ => "",
+    }
+}
+
+#[cfg(windows)]
+fn weekday_en(dow: u16) -> &'static str {
+    match dow {
+        0 => "Sunday",
+        1 => "Monday",
+        2 => "Tuesday",
+        3 => "Wednesday",
+        4 => "Thursday",
+        5 => "Friday",
+        6 => "Saturday",
+        _ => "",
+    }
+}
+
+#[cfg(windows)]
+fn month_en(month: u16) -> &'static str {
+    match month {
+        1 => "Jan",
+        2 => "Feb",
+        3 => "Mar",
+        4 => "Apr",
+        5 => "May",
+        6 => "Jun",
+        7 => "Jul",
+        8 => "Aug",
+        9 => "Sep",
+        10 => "Oct",
+        11 => "Nov",
+        12 => "Dec",
         _ => "",
     }
 }

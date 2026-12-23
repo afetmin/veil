@@ -16,7 +16,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
       - run: cargo test --workspace
+      - run: cargo clippy --workspace --all-targets -- -D warnings
 
   build-macos:
     runs-on: macos-15
@@ -43,8 +46,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Run Rust tests
-        run: cargo test --workspace
+        with:
+          components: clippy
+      - name: Run Rust tests & clippy
+        run: |
+          cargo test --workspace
+          cargo clippy --workspace --all-targets -- -D warnings
       - name: Build native Windows executable
         run: cargo build -p veil-win --release
       - name: Prepare artifact
@@ -64,6 +71,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
           path: release-assets
@@ -75,35 +84,59 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
-          printf '%s\n' \
-            "## Veil — Ultra-Lightweight Cross-Platform Screen Blackout & Stealth Privacy Veil" \
-            "" \
-            "### Downloads" \
-            "- **macOS (Apple Silicon / M-series)**: Download \`Veil-macOS-Apple-Silicon.dmg\`, open it, and drag \`Veil.app\` into \`Applications\`." \
-            "- **macOS (Intel)**: Download \`Veil-macOS-Intel.dmg\`, open it, and drag \`Veil.app\` into \`Applications\`." \
-            "- **Windows (64-bit portable)**: Download \`Veil-Windows-x64.exe\` and run directly—no installation required." \
-            "" \
-            "### Highlights" \
-            "- **Pure Black / Stealth Screensaver**: Instantly black out your display or show a custom wallpaper, minimal clock, or solid color while AI Agents and remote tools keep seeing and controlling your desktop." \
-            "- **Per-Display Selection**: Visual display layout picker to shield all monitors or any specific display(s) independently." \
-            "- **Keyboard-Only Wake + Filters Agent Input**: Moving the mouse will not accidentally wake the screen; wake via hotkey or any physical keypress (automatically ignores synthetic input from AI Agents)." \
-            "- **Anti-Lockout Safeguards**: Press physical \`Esc\` 3 times at any time to force restore; unexpected exits automatically restore display brightness on restart." \
-            "" \
-            "---" \
-            "" \
-            "## Veil — 极轻量跨平台一键黑屏与防窥工具" \
-            "" \
-            "### 下载说明" \
-            "- **macOS（苹果芯片 / M 系列）**：下载 \`Veil-macOS-Apple-Silicon.dmg\`，双击打开并将 \`Veil.app\` 拖入 \`Applications\` 即可。" \
-            "- **macOS（英特尔芯片 / Intel）**：下载 \`Veil-macOS-Intel.dmg\`，双击打开并将 \`Veil.app\` 拖入 \`Applications\` 即可。" \
-            "- **Windows（64位绿色版）**：下载 \`Veil-Windows-x64.exe\`，双击直接运行，无需安装。" \
-            "" \
-            "### 核心特性" \
-            "- **全黑息屏 / 伪装屏保**：一键黑屏或显示自定义壁纸/极简时钟/纯色待机画面，同时 AI Agent 与远程工具照常看清并操作。" \
-            "- **多屏幕自由选择**：可视化屏幕排布图，支持全部屏幕或自由点选任意屏幕独立遮挡。" \
-            "- **仅键盘亮屏 + 过滤 AI 输入**：移动鼠标不会误触亮屏；支持仅按快捷键亮屏或敲任意键亮屏（自动忽略 AI 模拟打字）。" \
-            "- **防锁死保障**：随时连按 3 次 \`Esc\` 强制亮屏；异常退出重启自动恢复亮度。" \
-            > release_notes.md
+          PREV_TAG="$(git tag --sort=-v:refname | grep -v "^${TAG}$" | head -n 1 || true)"
+          if [ -n "$PREV_TAG" ]; then
+            CHANGELOG="$(git log "${PREV_TAG}..HEAD" --no-merges --pretty=format:'- %s (%h)')"
+          else
+            CHANGELOG="$(git log -n 15 --no-merges --pretty=format:'- %s (%h)')"
+          fi
+          {
+            cat <<'EOF'
+          ## Veil — Ultra-Lightweight Cross-Platform Screen Blackout & Stealth Privacy Veil
+
+          ### Downloads
+          - **macOS (Apple Silicon / M-series)**: Download `Veil-macOS-Apple-Silicon.dmg`, open it, and drag `Veil.app` into `Applications`.
+          - **macOS (Intel)**: Download `Veil-macOS-Intel.dmg`, open it, and drag `Veil.app` into `Applications`.
+          - **Windows (64-bit portable)**: Download `Veil-Windows-x64.exe` and run directly—no installation required.
+
+          > **First Launch Tip (Unsigned Builds):**
+          > - **macOS**: If Gatekeeper blocks opening `Veil.app`, run `xattr -cr /Applications/Veil.app` in Terminal (or click **Open Anyway** in **System Settings → Privacy & Security**).
+          > - **Windows**: If SmartScreen prompts, click **More info → Run anyway**.
+
+          ### Highlights
+          - **Pure Black / Stealth Screensaver**: Instantly black out your display or show a custom wallpaper, minimal clock, or solid color while AI Agents and remote tools keep seeing and controlling your desktop.
+          - **Per-Display Selection**: Visual display layout picker to shield all monitors or any specific display(s) independently.
+          - **Keyboard-Only Wake + Filters Agent Input**: Moving the mouse will not accidentally wake the screen; wake via hotkey or any physical keypress (automatically ignores synthetic input from AI Agents).
+          - **Anti-Lockout Safeguards**: On macOS, zero-permission emergency shortcut `⌃⌥⌘⎋` (plus triple-`Esc` when Input Monitoring is enabled) always restores displays, with auto-restore on lock/sleep/crash. On Windows, triple-`Esc` always restores displays, with auto-restore on suspend and crash DDC recovery.
+          EOF
+            if [ -n "$CHANGELOG" ]; then
+              echo ""
+              echo "### What's Changed (${PREV_TAG:-initial} → ${TAG})"
+              echo "$CHANGELOG"
+            fi
+            cat <<'EOF'
+
+          ---
+
+          ## Veil — 极轻量跨平台一键黑屏与防窥工具
+
+          ### 下载说明
+          - **macOS（苹果芯片 / M 系列）**：下载 `Veil-macOS-Apple-Silicon.dmg`，双击打开并将 `Veil.app` 拖入 `Applications` 即可。
+          - **macOS（英特尔芯片 / Intel）**：下载 `Veil-macOS-Intel.dmg`，双击打开并将 `Veil.app` 拖入 `Applications` 即可。
+          - **Windows（64位绿色版）**：下载 `Veil-Windows-x64.exe`，双击直接运行，无需安装。
+
+          > **首次运行提示（未公证/未签名版本）：**
+          > - **macOS**：若系统提示“已损坏”或“无法验证开发者”，拖入 `Applications` 后在终端执行 `xattr -cr /Applications/Veil.app`（或在 **系统设置 → 隐私与安全性** 点击 **仍要打开**）。
+          > - **Windows**：若出现 SmartScreen 拦截，点击 **更多信息 → 仍要运行** 即可。
+
+          ### 核心特性
+          - **全黑息屏 / 伪装屏保**：一键黑屏或显示自定义壁纸/极简时钟/纯色待机画面，同时 AI Agent 与远程工具照常看清并操作。
+          - **多屏幕自由选择**：可视化屏幕排布图，支持全部屏幕或自由点选任意屏幕独立遮挡。
+          - **仅键盘亮屏 + 过滤 AI 输入**：移动鼠标不会误触亮屏；支持仅按快捷键亮屏或敲任意键亮屏（自动忽略 AI 模拟打字）。
+          - **防锁死保障**：macOS 内置零权限紧急恢复组合键 `⌃⌥⌘⎋`（开启输入监控后也支持连按 3 次 `Esc`），并在锁屏/休眠/异常重启时自动恢复；Windows 随时连按 3 次 `Esc` 强制恢复，支持休眠自动恢复与异常退出 DDC 亮度复原。
+          EOF
+          } | sed 's/^          //' > release_notes.md
+
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release-assets/* --clobber
             gh release edit "$TAG" --notes-file release_notes.md

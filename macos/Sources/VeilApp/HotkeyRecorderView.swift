@@ -4,6 +4,7 @@ import SwiftUI
 
 struct HotkeyRecorderView: View {
     let hotkey: HotkeySpec
+    var onRecordingChange: ((Bool) -> Void)? = nil
     let onChange: (HotkeySpec) -> Void
 
     @State private var isRecording = false
@@ -23,7 +24,7 @@ struct HotkeyRecorderView: View {
                     Circle()
                         .fill(Color.accentColor)
                         .frame(width: 6, height: 6)
-                    Text("按下组合键 · Esc 取消")
+                    Text(L10n.tr("按下组合键 · Esc 取消", "Press shortcut · Esc to cancel"))
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(Color.accentColor)
                 } else {
@@ -57,7 +58,11 @@ struct HotkeyRecorderView: View {
         .onHover { hovering in
             isHovered = hovering
         }
-        .help(isRecording ? "请直接按下新的组合键，按 Esc 取消" : "点击后按下组合键即可修改快捷键")
+        .help(
+            isRecording
+                ? L10n.tr("请直接按下新的组合键，按 Esc 取消", "Press a new key combination, or Esc to cancel")
+                : L10n.tr("点击后按下组合键即可修改快捷键", "Click and press a key combination to change shortcut")
+        )
         .onDisappear {
             stopRecording()
         }
@@ -66,6 +71,7 @@ struct HotkeyRecorderView: View {
     private func startRecording() {
         stopRecording()
         isRecording = true
+        onRecordingChange?(true)
 
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             // Pure Escape cancels recording
@@ -84,18 +90,22 @@ struct HotkeyRecorderView: View {
 
             let label = Self.formatLabel(keyCode: event.keyCode, modifiers: mods)
             let spec = HotkeySpec(keyCode: UInt32(event.keyCode), modifiers: mods, label: label)
-            onChange(spec)
             stopRecording()
+            onChange(spec)
             return nil
         }
     }
 
     private func stopRecording() {
+        let wasRecording = isRecording
         if let monitor {
             NSEvent.removeMonitor(monitor)
             self.monitor = nil
         }
         isRecording = false
+        if wasRecording {
+            onRecordingChange?(false)
+        }
     }
 
     private static func modifierMask(from flags: NSEvent.ModifierFlags) -> UInt32 {
@@ -164,11 +174,27 @@ struct HotkeyRecorderView: View {
         case kVK_ANSI_7: return "7"
         case kVK_ANSI_8: return "8"
         case kVK_ANSI_9: return "9"
+        case kVK_ANSI_Minus: return "-"
+        case kVK_ANSI_Equal: return "="
+        case kVK_ANSI_LeftBracket: return "["
+        case kVK_ANSI_RightBracket: return "]"
+        case kVK_ANSI_Backslash: return "\\"
+        case kVK_ANSI_Semicolon: return ";"
+        case kVK_ANSI_Quote: return "'"
+        case kVK_ANSI_Comma: return ","
+        case kVK_ANSI_Period: return "."
+        case kVK_ANSI_Slash: return "/"
+        case kVK_ANSI_Grave: return "`"
         case kVK_Space: return "Space"
         case kVK_Return: return "↩"
         case kVK_Tab: return "⇥"
         case kVK_Delete: return "⌫"
+        case kVK_ForwardDelete: return "⌦"
         case kVK_Escape: return "⎋"
+        case kVK_Home: return "↖"
+        case kVK_End: return "↘"
+        case kVK_PageUp: return "⇞"
+        case kVK_PageDown: return "⇟"
         case kVK_LeftArrow: return "←"
         case kVK_RightArrow: return "→"
         case kVK_UpArrow: return "↑"
@@ -185,6 +211,13 @@ struct HotkeyRecorderView: View {
         case kVK_F10: return "F10"
         case kVK_F11: return "F11"
         case kVK_F12: return "F12"
+        case kVK_F13: return "F13"
+        case kVK_F14: return "F14"
+        case kVK_F15: return "F15"
+        case kVK_F16: return "F16"
+        case kVK_F17: return "F17"
+        case kVK_F18: return "F18"
+        case kVK_F19: return "F19"
         default: return "Key\(code)"
         }
     }

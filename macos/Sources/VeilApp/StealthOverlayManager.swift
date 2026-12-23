@@ -248,8 +248,13 @@ struct StealthCanvasView: View {
 
     private static let dateFormatter: DateFormatter = {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
-        f.dateFormat = "M月d日 EEEE"
+        let locale = Locale.autoupdatingCurrent
+        f.locale = locale
+        if L10n.isChinese {
+            f.dateFormat = "M月d日 EEEE"
+        } else {
+            f.dateFormat = DateFormatter.dateFormat(fromTemplate: "MMMMdEEEE", options: 0, locale: locale) ?? "EEEE, MMM d"
+        }
         return f
     }()
 }

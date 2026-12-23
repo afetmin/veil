@@ -94,8 +94,13 @@ pub fn enumerate_displays() -> Vec<WinDisplay> {
         }
 
         let dev_name = from_wide(&info.szDevice);
-        let friendly = query_monitor_friendly_name(&info.szDevice)
-            .unwrap_or_else(|| format!("显示器 {}", out.len() + 1));
+        let friendly = query_monitor_friendly_name(&info.szDevice).unwrap_or_else(|| {
+            format!(
+                "{} {}",
+                crate::l10n::tr("显示器", "Display"),
+                out.len() + 1
+            )
+        });
 
         let id = dev_name.trim_start_matches("\\\\.\\").to_string();
         let numeric_id = stable_hash(&id);

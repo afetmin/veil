@@ -27,7 +27,7 @@ impl VeilMode {
         }
     }
 
-    pub fn from_str(s: &str) -> Self {
+    pub fn from_str_lossy(s: &str) -> Self {
         match s {
             "stealth" => VeilMode::Stealth,
             _ => VeilMode::PureBlack,
@@ -52,7 +52,7 @@ impl StealthStyle {
         }
     }
 
-    pub fn from_str(s: &str) -> Self {
+    pub fn from_str_lossy(s: &str) -> Self {
         match s {
             "clock" => StealthStyle::Clock,
             "solid_color" => StealthStyle::SolidColor,
@@ -77,7 +77,7 @@ impl WallpaperFit {
         }
     }
 
-    pub fn from_str(s: &str) -> Self {
+    pub fn from_str_lossy(s: &str) -> Self {
         match s {
             "fit" => WallpaperFit::Fit,
             "center" => WallpaperFit::Center,
@@ -103,7 +103,7 @@ impl WakeMode {
         }
     }
 
-    pub fn from_str(s: &str) -> Self {
+    pub fn from_str_lossy(s: &str) -> Self {
         match s {
             "any_physical_key" => WakeMode::AnyPhysicalKey,
             _ => WakeMode::SpecificKey,
@@ -126,7 +126,7 @@ impl DisplayScope {
         }
     }
 
-    pub fn from_str(s: &str) -> Self {
+    pub fn from_str_lossy(s: &str) -> Self {
         match s {
             "selected" => DisplayScope::Selected,
             _ => DisplayScope::All,
@@ -368,10 +368,10 @@ impl AppConfig {
             cfg.version = v;
         }
         if let Some(v) = obj.get("mode").and_then(|v| v.as_str()) {
-            cfg.mode = VeilMode::from_str(v);
+            cfg.mode = VeilMode::from_str_lossy(v);
         }
         if let Some(v) = obj.get("display_scope").and_then(|v| v.as_str()) {
-            cfg.display_scope = DisplayScope::from_str(v);
+            cfg.display_scope = DisplayScope::from_str_lossy(v);
         }
         if let Some(arr) = obj.get("selected_display_ids").and_then(|v| v.as_array()) {
             cfg.selected_display_ids = arr
@@ -383,7 +383,7 @@ impl AppConfig {
             cfg.toggle_hotkey = HotkeySpec::from_json(v, cfg.toggle_hotkey.clone());
         }
         if let Some(v) = obj.get("wake_mode").and_then(|v| v.as_str()) {
-            cfg.wake_mode = WakeMode::from_str(v);
+            cfg.wake_mode = WakeMode::from_str_lossy(v);
         }
         if let Some(v) = obj.get("use_separate_wake_hotkey").and_then(|v| v.as_bool()) {
             cfg.use_separate_wake_hotkey = v;
@@ -398,13 +398,13 @@ impl AppConfig {
             cfg.ddc_dim_backlight = v;
         }
         if let Some(v) = obj.get("stealth_style").and_then(|v| v.as_str()) {
-            cfg.stealth_style = StealthStyle::from_str(v);
+            cfg.stealth_style = StealthStyle::from_str_lossy(v);
         }
         if let Some(v) = obj.get("stealth_wallpaper_path").and_then(|v| v.as_str()) {
             cfg.stealth_wallpaper_path = v.to_string();
         }
         if let Some(v) = obj.get("stealth_wallpaper_fit").and_then(|v| v.as_str()) {
-            cfg.stealth_wallpaper_fit = WallpaperFit::from_str(v);
+            cfg.stealth_wallpaper_fit = WallpaperFit::from_str_lossy(v);
         }
         if let Some(v) = obj.get("stealth_solid_color").and_then(|v| v.as_str()) {
             cfg.stealth_solid_color = v.to_string();

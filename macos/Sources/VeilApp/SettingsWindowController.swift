@@ -57,7 +57,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private func configureWindow() {
         guard let window else { return }
 
-        window.title = "Veil 设置"
+        window.title = L10n.tr("Veil 设置", "Veil Settings")
         window.titleVisibility = .visible
         window.titlebarAppearsTransparent = false
         window.toolbarStyle = .automatic

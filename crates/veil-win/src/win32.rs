@@ -1,6 +1,6 @@
 //! Direct, zero-dependency Win32 / GDI+ / DWM / DXVA2 FFI declarations for veil-win.
 #![cfg(windows)]
-#![allow(non_snake_case, non_camel_case_types, dead_code)]
+#![allow(non_snake_case, non_camel_case_types, dead_code, clippy::missing_safety_doc)]
 
 use std::ffi::c_void;
 
@@ -78,6 +78,7 @@ pub const WM_CLOSE: UINT = 0x0010;
 pub const WM_PAINT: UINT = 0x000F;
 pub const WM_ERASEBKGND: UINT = 0x0014;
 pub const WM_SETFONT: UINT = 0x0030;
+pub const WM_SETICON: UINT = 0x0080;
 pub const WM_NCHITTEST: UINT = 0x0084;
 pub const WM_COMMAND: UINT = 0x0111;
 pub const WM_TIMER: UINT = 0x0113;
@@ -85,12 +86,21 @@ pub const WM_CTLCOLORSTATIC: UINT = 0x0138;
 pub const WM_CTLCOLORBTN: UINT = 0x0135;
 pub const WM_CTLCOLORDLG: UINT = 0x0136;
 pub const WM_CTLCOLOREDIT: UINT = 0x0133;
+pub const WM_CTLCOLORLISTBOX: UINT = 0x0134;
 pub const WM_LBUTTONUP: UINT = 0x0202;
 pub const WM_RBUTTONUP: UINT = 0x0205;
+pub const WM_POWERBROADCAST: UINT = 0x0218;
 pub const WM_HOTKEY: UINT = 0x0312;
 pub const WM_DISPLAYCHANGE: UINT = 0x007E;
 pub const WM_USER: UINT = 0x0400;
 pub const WM_APP: UINT = 0x8000;
+
+pub const PBT_APMSUSPEND: WPARAM = 0x0004;
+pub const ICON_SMALL: WPARAM = 0;
+pub const ICON_BIG: WPARAM = 1;
+pub const LOGPIXELSX: i32 = 88;
+pub const BI_RGB: DWORD = 0;
+pub const DIB_RGB_COLORS: UINT = 0;
 
 pub const HTTRANSPARENT: LRESULT = -1;
 
@@ -135,6 +145,8 @@ pub const NIM_DELETE: DWORD = 0x0000_0002;
 pub const NIF_MESSAGE: UINT = 0x0000_0001;
 pub const NIF_ICON: UINT = 0x0000_0002;
 pub const NIF_TIP: UINT = 0x0000_0004;
+pub const NIF_INFO: UINT = 0x0000_0010;
+pub const NIIF_WARNING: DWORD = 0x0000_0002;
 
 // Menu
 pub const MF_STRING: UINT = 0x0000_0000;
@@ -332,6 +344,36 @@ pub struct OPENFILENAMEW {
     pub FlagsEx: DWORD,
 }
 
+#[repr(C)]
+pub struct ICONINFO {
+    pub fIcon: BOOL,
+    pub xHotspot: DWORD,
+    pub yHotspot: DWORD,
+    pub hbmMask: HBITMAP,
+    pub hbmColor: HBITMAP,
+}
+
+#[repr(C)]
+pub struct BITMAPINFOHEADER {
+    pub biSize: DWORD,
+    pub biWidth: i32,
+    pub biHeight: i32,
+    pub biPlanes: WORD,
+    pub biBitCount: WORD,
+    pub biCompression: DWORD,
+    pub biSizeImage: DWORD,
+    pub biXPelsPerMeter: i32,
+    pub biYPelsPerMeter: i32,
+    pub biClrUsed: DWORD,
+    pub biClrImportant: DWORD,
+}
+
+#[repr(C)]
+pub struct BITMAPINFO {
+    pub bmiHeader: BITMAPINFOHEADER,
+    pub bmiColors: [u32; 1],
+}
+
 // GDI+
 #[repr(C)]
 pub struct GdiplusStartupInput {
@@ -364,6 +406,149 @@ pub fn wide(s: &str) -> Vec<u16> {
 pub fn from_wide(buf: &[u16]) -> String {
     let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
     String::from_utf16_lossy(&buf[..end])
+}
+
+pub unsafe fn query_system_dpi() -> i32 {
+    let hdc = GetDC(std::ptr::null_mut());
+    if hdc.is_null() {
+        return 96;
+    }
+    let dpi = GetDeviceCaps(hdc, LOGPIXELSX);
+    let _ = ReleaseDC(std::ptr::null_mut(), hdc);
+    if dpi >= 96 {
+        dpi
+    } else {
+        96
+    }
+}
+
+pub unsafe fn apply_dark_theme(hwnd: HWND) {
+    use std::sync::OnceLock;
+    type SetWindowThemeFn = unsafe extern "system" fn(HWND, *const u16, *const u16) -> HRESULT;
+    static FN_PTR: OnceLock<usize> = OnceLock::new();
+
+    let addr = *FN_PTR.get_or_init(|| {
+        let dll = wide("uxtheme.dll");
+        let hmod = LoadLibraryW(dll.as_ptr());
+        if hmod.is_null() {
+            return 0;
+        }
+        let proc = GetProcAddress(hmod, b"SetWindowTheme\0".as_ptr() as *const i8);
+        proc as usize
+    });
+
+    if addr != 0 {
+        let func: SetWindowThemeFn = std::mem::transmute(addr);
+        let theme = wide("DarkMode_Explorer");
+        let _ = func(hwnd, theme.as_ptr(), std::ptr::null());
+    }
+}
+
+/// Generates a crisp 32x32 ARGB Veil crescent icon programmatically (no .rc toolchain needed).
+pub unsafe fn create_veil_icon(active: bool) -> HICON {
+    const SIZE: i32 = 32;
+    let mut bmi: BITMAPINFO = std::mem::zeroed();
+    bmi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as DWORD;
+    bmi.bmiHeader.biWidth = SIZE;
+    bmi.bmiHeader.biHeight = -SIZE; // top-down DIB
+    bmi.bmiHeader.biPlanes = 1;
+    bmi.bmiHeader.biBitCount = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+
+    let mut bits_ptr: *mut c_void = std::ptr::null_mut();
+    let hdc = GetDC(std::ptr::null_mut());
+    let hbm_color = CreateDIBSection(
+        hdc,
+        &bmi,
+        DIB_RGB_COLORS,
+        &mut bits_ptr,
+        std::ptr::null_mut(),
+        0,
+    );
+    let _ = ReleaseDC(std::ptr::null_mut(), hdc);
+
+    if hbm_color.is_null() || bits_ptr.is_null() {
+        return LoadIconW(std::ptr::null_mut(), 32512usize as *const u16);
+    }
+
+    let pixels = std::slice::from_raw_parts_mut(bits_ptr as *mut u32, (SIZE * SIZE) as usize);
+    let s = SIZE as f32;
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            let fx = x as f32 + 0.5;
+            let fy = y as f32 + 0.5;
+
+            // Rounded square background (margin 2px, corner radius 7px)
+            let dx = (fx - s * 0.5).abs() - (s * 0.5 - 2.0 - 7.0);
+            let dy = (fy - s * 0.5).abs() - (s * 0.5 - 2.0 - 7.0);
+            let dist = dx.max(0.0).hypot(dy.max(0.0)) + dx.max(dy).min(0.0) - 7.0;
+            if dist > 0.5 {
+                pixels[(y * SIZE + x) as usize] = 0;
+                continue;
+            }
+
+            let alpha_edge = (0.5 - dist).clamp(0.0, 1.0);
+            let mut r = if active { 22.0f32 } else { 15.0 };
+            let mut g = if active { 26.0f32 } else { 19.0 };
+            let mut b = if active { 42.0f32 } else { 30.0 };
+
+            // Subtle border ring
+            if dist > -1.3 {
+                if active {
+                    r = 245.0;
+                    g = 158.0;
+                    b = 11.0;
+                } else {
+                    r = 92.0;
+                    g = 112.0;
+                    b = 148.0;
+                }
+            } else {
+                // Crescent moon centered at (16, 16)
+                let d_outer = (fx - 15.5).hypot(fy - 16.0);
+                let d_inner = (fx - 19.2).hypot(fy - 14.3);
+                if d_outer <= 7.8 && d_inner >= 6.6 {
+                    if active {
+                        r = 251.0;
+                        g = 191.0;
+                        b = 36.0;
+                    } else {
+                        r = 236.0;
+                        g = 242.0;
+                        b = 252.0;
+                    }
+                }
+            }
+
+            let a = (alpha_edge * 255.0).round() as u32;
+            let ri = ((r * alpha_edge).round() as u32).min(255);
+            let gi = ((g * alpha_edge).round() as u32).min(255);
+            let bi = ((b * alpha_edge).round() as u32).min(255);
+            pixels[(y * SIZE + x) as usize] = (a << 24) | (ri << 16) | (gi << 8) | bi;
+        }
+    }
+
+    let mask_bytes = [0u8; (SIZE * SIZE / 8) as usize];
+    let hbm_mask = CreateBitmap(SIZE, SIZE, 1, 1, mask_bytes.as_ptr() as *const c_void);
+
+    let icon_info = ICONINFO {
+        fIcon: TRUE,
+        xHotspot: 0,
+        yHotspot: 0,
+        hbmMask: hbm_mask,
+        hbmColor: hbm_color,
+    };
+    let hicon = CreateIconIndirect(&icon_info);
+    let _ = DeleteObject(hbm_color as HGDIOBJ);
+    if !hbm_mask.is_null() {
+        let _ = DeleteObject(hbm_mask as HGDIOBJ);
+    }
+
+    if hicon.is_null() {
+        LoadIconW(std::ptr::null_mut(), 32512usize as *const u16)
+    } else {
+        hicon
+    }
 }
 
 #[link(name = "user32")]
@@ -445,6 +630,10 @@ extern "system" {
     ) -> BOOL;
     pub fn DestroyMenu(hMenu: HMENU) -> BOOL;
     pub fn LoadIconW(hInstance: HINSTANCE, lpIconName: *const u16) -> HICON;
+    pub fn CreateIconIndirect(piconinfo: *const ICONINFO) -> HICON;
+    pub fn DestroyIcon(hIcon: HICON) -> BOOL;
+    pub fn GetDC(hWnd: HWND) -> HDC;
+    pub fn ReleaseDC(hWnd: HWND, hDC: HDC) -> i32;
     pub fn LoadCursorW(hInstance: HINSTANCE, lpCursorName: *const u16) -> HCURSOR;
     pub fn GetWindowLongPtrW(hWnd: HWND, nIndex: i32) -> isize;
     pub fn SetWindowLongPtrW(hWnd: HWND, nIndex: i32, dwNewLong: isize) -> isize;
@@ -459,6 +648,22 @@ extern "system" {
 extern "system" {
     pub fn CreateSolidBrush(color: COLORREF) -> HBRUSH;
     pub fn DeleteObject(ho: HGDIOBJ) -> BOOL;
+    pub fn GetDeviceCaps(hdc: HDC, index: i32) -> i32;
+    pub fn CreateDIBSection(
+        hdc: HDC,
+        pbmi: *const BITMAPINFO,
+        usage: UINT,
+        ppvBits: *mut *mut c_void,
+        hSection: HANDLE,
+        offset: DWORD,
+    ) -> HBITMAP;
+    pub fn CreateBitmap(
+        nWidth: i32,
+        nHeight: i32,
+        nPlanes: UINT,
+        nBitCount: UINT,
+        lpBits: *const c_void,
+    ) -> HBITMAP;
     pub fn CreateFontW(
         cHeight: i32,
         cWidth: i32,
@@ -563,6 +768,9 @@ extern "system" {
 #[link(name = "kernel32")]
 extern "system" {
     pub fn GetModuleHandleW(lpModuleName: *const u16) -> HMODULE;
+    pub fn LoadLibraryW(lpLibFileName: *const u16) -> HMODULE;
+    pub fn GetProcAddress(hModule: HMODULE, lpProcName: *const i8) -> *const c_void;
+    pub fn GetUserDefaultUILanguage() -> WORD;
     pub fn GetTickCount64() -> u64;
     pub fn CreateMutexW(
         lpMutexAttributes: *mut c_void,

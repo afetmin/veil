@@ -4,7 +4,8 @@ import Foundation
 import IOKit.hid
 
 /// Handles:
-/// 1. System-wide global hotkeys via Carbon `RegisterEventHotKey` (zero permissions needed).
+/// 1. System-wide global hotkeys via Carbon `RegisterEventHotKey` (zero permissions needed),
+///    including an always-available zero-permission emergency restore chord (`⌃⌥⌘⎋`) while active.
 /// 2. Physical-only hardware keyboard monitoring via `IOHIDManager` so AI Agent synthetic
 ///    keystrokes (`CGEventPost`) NEVER trigger wake-up in "Any Physical Key" mode.
 @MainActor
@@ -12,10 +13,20 @@ final class InputMonitor {
     private static let hotKeySignature: OSType = 0x5645494C // "VEIL"
     private static let toggleHotKeyID: UInt32 = 1
     private static let wakeHotKeyID: UInt32 = 2
+    private static let emergencyHotKeyID: UInt32 = 3
+
+    static let emergencyHotkeySpec = HotkeySpec.defaultWake
 
     private var eventHandlerRef: EventHandlerRef?
     private var toggleHotKeyRef: EventHotKeyRef?
     private var wakeHotKeyRef: EventHotKeyRef?
+    private var emergencyHotKeyRef: EventHotKeyRef?
+
+    private var lastToggleSpec: HotkeySpec = .defaultToggle
+    private var lastWakeSpec: HotkeySpec? = .defaultWake
+    private var lastEnableSeparateWake = false
+    private var isHotkeysSuspended = false
+    private var isEmergencyActive = false
 
     private var hidManager: IOHIDManager?
     private var hidActive = false
@@ -23,6 +34,7 @@ final class InputMonitor {
 
     var onToggleHotKey: (() -> Void)?
     var onWakeHotKey: (() -> Void)?
+    var onEmergencyHotKey: (() -> Void)?
     var onPhysicalKeyDown: ((_ hidUsage: UInt32) -> Void)?
 
     init() {
@@ -36,6 +48,9 @@ final class InputMonitor {
         if let ref = wakeHotKeyRef {
             UnregisterEventHotKey(ref)
         }
+        if let ref = emergencyHotKeyRef {
+            UnregisterEventHotKey(ref)
+        }
         if let handler = eventHandlerRef {
             RemoveEventHandler(handler)
         }
@@ -46,7 +61,79 @@ final class InputMonitor {
 
     // MARK: - Carbon Global Hotkeys (Zero Permissions)
 
-    func updateHotkeys(toggle: HotkeySpec, wake: HotkeySpec?, enableSeparateWake: Bool) {
+    @discardableResult
+    func updateHotkeys(
+        toggle: HotkeySpec,
+        wake: HotkeySpec?,
+        enableSeparateWake: Bool
+    ) -> (toggleRegistered: Bool, wakeRegistered: Bool) {
+        lastToggleSpec = toggle
+        lastWakeSpec = wake
+        lastEnableSeparateWake = enableSeparateWake
+
+        return applyCurrentCarbonHotkeys()
+    }
+
+    func setEmergencyHotKeyActive(_ active: Bool) {
+        isEmergencyActive = active
+        syncEmergencyHotKey()
+    }
+
+    /// Temporarily unregisters Carbon global hotkeys (e.g. while recording a new shortcut)
+    /// so pressing the current toggle shortcut doesn't accidentally black out the screen.
+    func setHotkeysSuspended(_ suspended: Bool) {
+        guard isHotkeysSuspended != suspended else { return }
+        isHotkeysSuspended = suspended
+        _ = applyCurrentCarbonHotkeys()
+    }
+
+    @discardableResult
+    private func applyCurrentCarbonHotkeys() -> (toggleRegistered: Bool, wakeRegistered: Bool) {
+        unregisterAllCarbonHotkeys()
+
+        guard !isHotkeysSuspended else {
+            return (true, true)
+        }
+
+        let toggleOK = registerCarbonHotKey(
+            spec: lastToggleSpec,
+            id: Self.toggleHotKeyID,
+            targetRef: &toggleHotKeyRef
+        )
+
+        var wakeOK = true
+        if lastEnableSeparateWake, let wakeSpec = lastWakeSpec, wakeSpec != lastToggleSpec {
+            wakeOK = registerCarbonHotKey(
+                spec: wakeSpec,
+                id: Self.wakeHotKeyID,
+                targetRef: &wakeHotKeyRef
+            )
+        }
+
+        syncEmergencyHotKey()
+        return (toggleOK, wakeOK)
+    }
+
+    private func syncEmergencyHotKey() {
+        if let ref = emergencyHotKeyRef {
+            UnregisterEventHotKey(ref)
+            emergencyHotKeyRef = nil
+        }
+        guard isEmergencyActive, !isHotkeysSuspended else { return }
+
+        let emergency = Self.emergencyHotkeySpec
+        // Avoid duplicate registration if toggle or separate wake hotkey already uses this chord
+        if emergency == lastToggleSpec { return }
+        if lastEnableSeparateWake, let wakeSpec = lastWakeSpec, emergency == wakeSpec { return }
+
+        _ = registerCarbonHotKey(
+            spec: emergency,
+            id: Self.emergencyHotKeyID,
+            targetRef: &emergencyHotKeyRef
+        )
+    }
+
+    private func unregisterAllCarbonHotkeys() {
         if let ref = toggleHotKeyRef {
             UnregisterEventHotKey(ref)
             toggleHotKeyRef = nil
@@ -55,11 +142,9 @@ final class InputMonitor {
             UnregisterEventHotKey(ref)
             wakeHotKeyRef = nil
         }
-
-        registerCarbonHotKey(spec: toggle, id: Self.toggleHotKeyID, targetRef: &toggleHotKeyRef)
-
-        if enableSeparateWake, let wakeSpec = wake, wakeSpec != toggle {
-            registerCarbonHotKey(spec: wakeSpec, id: Self.wakeHotKeyID, targetRef: &wakeHotKeyRef)
+        if let ref = emergencyHotKeyRef {
+            UnregisterEventHotKey(ref)
+            emergencyHotKeyRef = nil
         }
     }
 
@@ -91,6 +176,8 @@ final class InputMonitor {
                     monitor.onToggleHotKey?()
                 } else if id == InputMonitor.wakeHotKeyID {
                     monitor.onWakeHotKey?()
+                } else if id == InputMonitor.emergencyHotKeyID {
+                    monitor.onEmergencyHotKey?()
                 }
             }
             return noErr
@@ -106,10 +193,15 @@ final class InputMonitor {
         )
     }
 
-    private func registerCarbonHotKey(spec: HotkeySpec, id: UInt32, targetRef: inout EventHotKeyRef?) {
+    @discardableResult
+    private func registerCarbonHotKey(
+        spec: HotkeySpec,
+        id: UInt32,
+        targetRef: inout EventHotKeyRef?
+    ) -> Bool {
         let hotKeyID = EventHotKeyID(signature: Self.hotKeySignature, id: id)
         let carbonMods = Self.carbonModifiers(from: spec.modifiers)
-        RegisterEventHotKey(
+        let status = RegisterEventHotKey(
             spec.keyCode,
             carbonMods,
             hotKeyID,
@@ -117,6 +209,7 @@ final class InputMonitor {
             0,
             &targetRef
         )
+        return status == noErr
     }
 
     static func carbonModifiers(from mask: UInt32) -> UInt32 {

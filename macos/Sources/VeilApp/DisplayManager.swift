@@ -61,7 +61,9 @@ final class DisplayManager: ObservableObject {
             let pixelH = Int((screen.frame.height * scale).rounded())
 
             let localized = screen.localizedName.trimmingCharacters(in: .whitespacesAndNewlines)
-            let name = localized.isEmpty ? (isBuiltIn ? "内建显示器" : "显示器 \(index + 1)") : localized
+            let name = localized.isEmpty
+                ? (isBuiltIn ? L10n.tr("内建显示器", "Built-in Display") : L10n.tr("显示器 \(index + 1)", "Display \(index + 1)"))
+                : localized
 
             list.append(DisplayInfo(
                 displayID: cgID,

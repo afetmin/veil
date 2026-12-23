@@ -18,6 +18,9 @@ struct PopoverView: View {
         VStack(alignment: .leading, spacing: 14) {
             headerRow
             primaryActionButton
+            if controller.toggleHotkeyConflict || controller.wakeHotkeyConflict {
+                hotkeyConflictBanner
+            }
             modePickerSection
             displayMiniMapSection
             wakeSummaryBar
@@ -56,7 +59,7 @@ struct PopoverView: View {
                 Circle()
                     .fill(controller.isActive ? Color.green : Color.secondary.opacity(0.45))
                     .frame(width: 7, height: 7)
-                Text(controller.isActive ? "遮屏中" : "待机")
+                Text(controller.isActive ? L10n.tr("遮屏中", "Active") : L10n.tr("待机", "Ready"))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(controller.isActive ? .primary : .secondary)
             }
@@ -68,12 +71,21 @@ struct PopoverView: View {
 
     private var statusSubtitle: String {
         if controller.isActive {
-            return "\(controller.config.mode.title) · 已遮挡 \(controller.activeDisplayCount) 块屏幕"
+            return L10n.tr(
+                "\(controller.config.mode.title) · 已遮挡 \(controller.activeDisplayCount) 块屏幕",
+                "\(controller.config.mode.title) · \(controller.activeDisplayCount) display(s) veiled"
+            )
         }
         if isAllDisplaysSelected {
-            return "就绪 · 将遮挡全部 \(displayManager.displays.count) 块屏幕"
+            return L10n.tr(
+                "就绪 · 将遮挡全部 \(displayManager.displays.count) 块屏幕",
+                "Ready · All \(displayManager.displays.count) display(s)"
+            )
         }
-        return "就绪 · 将遮挡 \(targetCount)/\(displayManager.displays.count) 块屏幕"
+        return L10n.tr(
+            "就绪 · 将遮挡 \(targetCount)/\(displayManager.displays.count) 块屏幕",
+            "Ready · \(targetCount)/\(displayManager.displays.count) display(s)"
+        )
     }
 
     private var primaryActionButton: some View {
@@ -83,8 +95,12 @@ struct PopoverView: View {
             HStack {
                 Image(systemName: controller.isActive ? "sun.max.fill" : "eye.slash.fill")
                     .font(.system(size: 13, weight: .semibold))
-                Text(controller.isActive ? "立即恢复亮屏" : "一键开启\(controller.config.mode.title)")
-                    .font(.system(size: 13, weight: .semibold))
+                Text(
+                    controller.isActive
+                        ? L10n.tr("立即恢复亮屏", "Restore Displays")
+                        : L10n.tr("一键开启\(controller.config.mode.title)", "Activate \(controller.config.mode.title)")
+                )
+                .font(.system(size: 13, weight: .semibold))
                 Spacer()
                 Text(controller.config.toggleHotkey.label)
                     .font(.system(size: 11, weight: .semibold, design: .rounded))
@@ -106,9 +122,34 @@ struct PopoverView: View {
         .buttonStyle(.plain)
     }
 
+    private var hotkeyConflictBanner: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 11))
+                .foregroundStyle(.orange)
+            Text(L10n.tr("全局快捷键被其他应用占用，请前往设置修改", "Global shortcut is in use by another app"))
+                .font(.system(size: 10.5))
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+            Spacer(minLength: 4)
+            Button(L10n.tr("修改", "Fix")) {
+                onOpenSettings(controller.toggleHotkeyConflict ? .mode : .wake)
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 10.5, weight: .semibold))
+            .foregroundStyle(Color.accentColor)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.orange.opacity(0.10))
+        )
+    }
+
     private var modePickerSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Picker("遮屏方式", selection: Binding(
+            Picker(L10n.tr("遮屏方式", "Mode"), selection: Binding(
                 get: { controller.config.mode },
                 set: { mode in controller.updateConfig { $0.mode = mode } }
             )) {
@@ -126,7 +167,7 @@ struct PopoverView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)
                 if controller.config.mode == .stealth {
-                    Button("自定义") {
+                    Button(L10n.tr("自定义", "Customize")) {
                         onOpenSettings(.stealth)
                     }
                     .buttonStyle(.plain)
@@ -140,16 +181,16 @@ struct PopoverView: View {
     private var displayMiniMapSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("选择遮挡屏幕")
+                Text(L10n.tr("选择遮挡屏幕", "Target Displays"))
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
                 if isAllDisplaysSelected {
-                    Text("全部生效")
+                    Text(L10n.tr("全部生效", "All active"))
                         .font(.system(size: 11))
                         .foregroundStyle(.tertiary)
                 } else {
-                    Button("恢复全选") {
+                    Button(L10n.tr("恢复全选", "Select All")) {
                         controller.updateConfig { cfg in
                             cfg.displayScope = .all
                             cfg.selectedDisplayIds = displayManager.displays.map { $0.id }
@@ -183,7 +224,7 @@ struct PopoverView: View {
                 .lineLimit(1)
             Spacer()
             if controller.config.wakeMode == .anyPhysicalKey && !controller.hasInputMonitoring {
-                Button("去开启") {
+                Button(L10n.tr("去开启", "Grant")) {
                     controller.requestInputMonitoring()
                 }
                 .font(.system(size: 10.5, weight: .semibold))
@@ -205,20 +246,20 @@ struct PopoverView: View {
         .onTapGesture {
             onOpenSettings(.wake)
         }
-        .help("点击修改亮屏与安全设置")
+        .help(L10n.tr("点击修改亮屏与安全设置", "Click to configure wake & safety settings"))
     }
 
     private var wakeSummaryText: String {
         switch controller.config.wakeMode {
         case .anyPhysicalKey:
             return controller.hasInputMonitoring
-                ? "亮屏方式：敲任意键（忽略 AI 输入）"
-                : "敲任意键亮屏需开启「输入监控」"
+                ? L10n.tr("亮屏方式：敲任意键（忽略 AI 输入）", "Wake: Any physical key (ignores AI)")
+                : L10n.tr("敲任意键亮屏需开启「输入监控」", "Input Monitoring needed for any-key wake")
         case .specificKey:
             let key = controller.config.useSeparateWakeHotkey
                 ? controller.config.wakeHotkey.label
                 : controller.config.toggleHotkey.label
-            return "亮屏方式：按 \(key)"
+            return L10n.tr("亮屏方式：按 \(key)", "Wake: Press \(key)")
         }
     }
 
@@ -227,7 +268,7 @@ struct PopoverView: View {
             Button {
                 onOpenSettings(nil)
             } label: {
-                Label("设置…", systemImage: "gearshape")
+                Label(L10n.tr("设置…", "Settings…"), systemImage: "gearshape")
                     .font(.system(size: 12, weight: .medium))
             }
             .buttonStyle(.plain)
@@ -238,7 +279,7 @@ struct PopoverView: View {
             Button {
                 onQuit()
             } label: {
-                Text("退出 Veil")
+                Text(L10n.tr("退出 Veil", "Quit Veil"))
                     .font(.system(size: 12))
             }
             .buttonStyle(.plain)
