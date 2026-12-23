@@ -1,6 +1,12 @@
 //! Direct, zero-dependency Win32 / GDI+ / DWM / DXVA2 FFI declarations for veil-win.
 #![cfg(windows)]
-#![allow(non_snake_case, non_camel_case_types, dead_code, clippy::missing_safety_doc)]
+#![allow(
+    non_snake_case,
+    non_camel_case_types,
+    dead_code,
+    clippy::missing_safety_doc,
+    clippy::upper_case_acronyms
+)]
 
 use std::ffi::c_void;
 
@@ -433,7 +439,7 @@ pub unsafe fn apply_dark_theme(hwnd: HWND) {
         if hmod.is_null() {
             return 0;
         }
-        let proc = GetProcAddress(hmod, b"SetWindowTheme\0".as_ptr() as *const i8);
+        let proc = GetProcAddress(hmod, c"SetWindowTheme".as_ptr());
         proc as usize
     });
 
