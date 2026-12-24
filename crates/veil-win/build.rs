@@ -15,7 +15,7 @@ const RT_MANIFEST: u16 = 24;
 const APP_MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <assemblyIdentity
-    version="0.1.3.0"
+    version="0.1.4.0"
     processorArchitecture="*"
     name="Veil.ScreenVeil"
     type="win32"
