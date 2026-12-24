@@ -6,8 +6,8 @@ import IOKit.hid
 /// Handles:
 /// 1. System-wide global hotkeys via Carbon `RegisterEventHotKey` (zero permissions needed),
 ///    including an always-available zero-permission emergency restore chord (`⌃⌥⌘⎋`) while active.
-/// 2. Physical-only hardware keyboard monitoring via `IOHIDManager` so AI Agent synthetic
-///    keystrokes (`CGEventPost`) NEVER trigger wake-up in "Any Physical Key" mode.
+/// 2. Physical-only hardware keyboard monitoring via `IOHIDManager` for the emergency
+///    triple-Esc safeguard, ignoring synthetic AI Agent keystrokes (`CGEventPost`).
 @MainActor
 final class InputMonitor {
     private static let hotKeySignature: OSType = 0x5645494C // "VEIL"

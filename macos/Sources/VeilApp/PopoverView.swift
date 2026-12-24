@@ -209,7 +209,7 @@ struct PopoverView: View {
 
     private var wakeSummaryBar: some View {
         HStack(spacing: 8) {
-            Image(systemName: controller.config.wakeMode == .anyPhysicalKey ? "keyboard" : "command")
+            Image(systemName: "command")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
             Text(wakeSummaryText)
@@ -217,18 +217,9 @@ struct PopoverView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             Spacer()
-            if controller.config.wakeMode == .anyPhysicalKey && !controller.hasInputMonitoring {
-                Button(L10n.tr("去开启", "Grant")) {
-                    controller.requestInputMonitoring()
-                }
-                .font(.system(size: 10.5, weight: .semibold))
-                .buttonStyle(.borderedProminent)
-                .controlSize(.mini)
-            } else {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9.5, weight: .semibold))
-                    .foregroundStyle(.tertiary)
-            }
+            Image(systemName: "chevron.right")
+                .font(.system(size: 9.5, weight: .semibold))
+                .foregroundStyle(.tertiary)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
@@ -244,17 +235,10 @@ struct PopoverView: View {
     }
 
     private var wakeSummaryText: String {
-        switch controller.config.wakeMode {
-        case .anyPhysicalKey:
-            return controller.hasInputMonitoring
-                ? L10n.tr("亮屏方式：敲任意键（忽略 AI 输入）", "Wake: Any physical key (ignores AI)")
-                : L10n.tr("敲任意键亮屏需开启「输入监控」", "Input Monitoring needed for any-key wake")
-        case .specificKey:
-            let key = controller.config.useSeparateWakeHotkey
-                ? controller.config.wakeHotkey.label
-                : controller.config.toggleHotkey.label
-            return L10n.tr("亮屏方式：按 \(key)", "Wake: Press \(key)")
-        }
+        let key = controller.config.useSeparateWakeHotkey
+            ? controller.config.wakeHotkey.label
+            : controller.config.toggleHotkey.label
+        return L10n.tr("亮屏方式：按 \(key)", "Wake: Press \(key)")
     }
 
     private var footerRow: some View {

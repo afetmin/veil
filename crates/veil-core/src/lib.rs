@@ -4,7 +4,7 @@ pub mod json;
 pub mod state;
 
 pub use config::{
-    parse_hex_rgb, AppConfig, DisplayScope, HotkeySpec, StealthStyle, VeilMode, WakeMode,
+    parse_hex_rgb, AppConfig, DisplayScope, HotkeySpec, StealthStyle, VeilMode,
     WallpaperFit, MOD_ALT, MOD_CTRL, MOD_META, MOD_SHIFT,
 };
 pub use state::VeilEngine;
@@ -29,7 +29,7 @@ mod tests {
             mode: VeilMode::Stealth,
             display_scope: DisplayScope::Selected,
             selected_display_ids: vec!["69733248".into(), "DISPLAY2".into()],
-            wake_mode: WakeMode::AnyPhysicalKey,
+            use_separate_wake_hotkey: true,
             stealth_style: StealthStyle::Wallpaper,
             stealth_wallpaper_path: "/Users/demo/壁纸/夜空.png".into(),
             stealth_caption: "系统正在后台运行 · Agent Stealth".into(),
@@ -42,6 +42,11 @@ mod tests {
         assert_eq!(cfg, decoded);
         assert!(decoded.should_veil_display("69733248"));
         assert!(!decoded.should_veil_display("99999"));
+
+        // Legacy configs containing removed wake_mode field must still parse cleanly
+        let legacy = r#"{"mode":"pure_black","wake_mode":"any_physical_key"}"#;
+        let legacy_cfg = AppConfig::from_json_str(legacy).expect("legacy config json");
+        assert_eq!(legacy_cfg.mode, VeilMode::PureBlack);
     }
 
     #[test]

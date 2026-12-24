@@ -35,14 +35,11 @@
    * 全局自定义快捷键（macOS 默认 `⌃⌥⌘B`，Windows 默认 `Ctrl+Alt+Shift+B`），若快捷键被其他软件占用会自动提示。
 2. **多显示器精准选择**
    * 自动识别所有连接的显示器与相对拓扑位置，支持「全部屏幕」或点选任意单个/多个屏幕独立遮挡。
-3. **仅键盘亮屏（不响应鼠标）+ 过滤 Agent 注入按键**
-   * **仅指定快捷键亮屏**：零额外权限，按开关快捷键或专用亮屏快捷键恢复。
-   * **按任意物理键亮屏**：
-     * macOS 使用 `IOHIDManager` 直接监听物理键盘硬件设备，天然忽略 Agent 通过 `CGEventPost` 注入的虚拟按键。
-     * Windows 使用 `WH_KEYBOARD_LL` 低级钩子严格过滤 `LLKHF_INJECTED` / `LLKHF_LOWER_IL_INJECTED`，天然忽略 Agent 通过 `SendInput` 注入的按键。
+3. **仅快捷键亮屏（不响应鼠标与 AI 模拟输入）+ 防锁死兜底**
+   * **仅快捷键亮屏**：零额外权限，按开关快捷键或专用亮屏快捷键恢复；移动鼠标或 AI Agent 模拟打字都不会误触亮屏。
    * **防锁死兜底**：
-     * **macOS**：遮屏期间始终启用零权限紧急组合键 `⌃⌥⌘⎋` 强制亮屏（开启「输入监控」后同时支持连按 3 次物理 `Esc`）；系统锁屏、休眠或切换用户时自动亮屏；异常退出重启自动恢复硬件 Gamma 与背光亮度。
-     * **Windows**：随时连按 3 次物理 `Esc` 强制恢复；系统休眠前自动亮屏；异常退出重启自动恢复 DDC/CI 显示器亮度。
+     * **macOS**：遮屏期间始终启用零权限紧急组合键 `⌃⌥⌘⎋` 强制亮屏（在设置中开启「输入监控」后同时支持通过 `IOHIDManager` 监听物理键盘连按 3 次 `Esc`，自动过滤 `CGEventPost` 模拟按键）；系统锁屏、休眠或切换用户时自动亮屏；异常退出重启自动恢复硬件 Gamma 与背光亮度。
+     * **Windows**：通过 `WH_KEYBOARD_LL` 严格过滤 `LLKHF_INJECTED` / `LLKHF_LOWER_IL_INJECTED`，随时连按 3 次物理 `Esc` 强制恢复；系统休眠前自动亮屏；异常退出重启自动恢复 DDC/CI 显示器亮度。
 4. **双模式、中英自适应与极小包体**
    * 共享零依赖 Rust 核心（`veil-core`）+ 双端 100% 原生界面（零 Electron / 零 WebView / 零 Chromium），随系统语言自动切换简体中文 / English：
      * **macOS**：Swift + AppKit + SwiftUI + `libveil_core.a`，打包后 `.app` 仅约 **1~2 MB**。

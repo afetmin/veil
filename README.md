@@ -35,14 +35,11 @@ Prebuilt binaries are currently unsigned / ad-hoc signed, so your OS may show a 
    * Global customizable hotkey (macOS default: `⌃⌥⌘B`, Windows default: `Ctrl+Alt+Shift+B`), with automatic conflict warnings if another app already owns the shortcut.
 2. **Per-Display Selection**
    * Automatically detects all connected displays and their relative layout; shield all screens or pick any individual display(s) independently.
-3. **Keyboard-Only Wake (Ignores Mouse) + Filters Agent-Injected Keys**
-   * **Wake by Hotkey Only**: Zero extra permissions; restore using the toggle hotkey or a dedicated wake hotkey.
-   * **Wake on Any Physical Key**:
-     * **macOS** listens directly to physical keyboard hardware via `IOHIDManager`, naturally ignoring virtual keystrokes injected by Agents via `CGEventPost`.
-     * **Windows** uses a `WH_KEYBOARD_LL` low-level hook that strictly filters out `LLKHF_INJECTED` and `LLKHF_LOWER_IL_INJECTED`, naturally ignoring keystrokes injected via `SendInput`.
+3. **Hotkey-Only Wake (Ignores Mouse & Synthetic Agent Input) + Anti-Lockout**
+   * **Wake by Hotkey Only**: Zero extra permissions; restore using the toggle hotkey or a dedicated wake hotkey. Mouse movement and AI Agent synthetic typing never accidentally wake the screen.
    * **Anti-Lockout Safeguards**:
-     * **macOS**: Zero-permission emergency restore chord `⌃⌥⌘⎋` is always armed while veiled (plus physical triple-`Esc` when Input Monitoring is enabled). Automatically restores displays on screen lock, sleep, or user switch, and recovers hardware Gamma/backlight on relaunch after an unexpected exit.
-     * **Windows**: Pressing physical `Esc` 3 times in a row always forces an immediate restore; automatically restores displays on system suspend and recovers DDC/CI monitor brightness on relaunch after an unexpected exit.
+     * **macOS**: Zero-permission emergency restore chord `⌃⌥⌘⎋` is always armed while veiled (plus physical triple-`Esc` via `IOHIDManager` when Input Monitoring is enabled in Settings, ignoring `CGEventPost` synthetic keys). Automatically restores displays on screen lock, sleep, or user switch, and recovers hardware Gamma/backlight on relaunch after an unexpected exit.
+     * **Windows**: Uses a `WH_KEYBOARD_LL` hook that filters `LLKHF_INJECTED` / `LLKHF_LOWER_IL_INJECTED` so pressing physical `Esc` 3 times in a row always forces an immediate restore; automatically restores displays on system suspend and recovers DDC/CI monitor brightness on relaunch after an unexpected exit.
 4. **Dual Modes, Bilingual UI & Tiny Footprint**
    * Shared zero-dependency Rust core (`veil-core`) + 100% native UI on both platforms (no Electron, no WebView, no Chromium), auto-adapting to Simplified Chinese or English based on system locale:
      * **macOS**: Swift + AppKit + SwiftUI + `libveil_core.a` — bundled `.app` is only **~1–2 MB**.

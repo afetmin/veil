@@ -86,31 +86,6 @@ impl WallpaperFit {
     }
 }
 
-/// How the screen wakes up from Veil.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WakeMode {
-    /// Any physical hardware key press wakes the screen (ignores synthetic Agent keystrokes).
-    AnyPhysicalKey,
-    /// Only the configured wake hotkey (or toggle hotkey) wakes the screen.
-    SpecificKey,
-}
-
-impl WakeMode {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            WakeMode::AnyPhysicalKey => "any_physical_key",
-            WakeMode::SpecificKey => "specific_key",
-        }
-    }
-
-    pub fn from_str_lossy(s: &str) -> Self {
-        match s {
-            "any_physical_key" => WakeMode::AnyPhysicalKey,
-            _ => WakeMode::SpecificKey,
-        }
-    }
-}
-
 /// Which displays are affected when Veil activates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DisplayScope {
@@ -236,9 +211,8 @@ pub struct AppConfig {
     /// Stringified display IDs (CGDirectDisplayID on macOS, device name/hash on Windows).
     pub selected_display_ids: Vec<String>,
     pub toggle_hotkey: HotkeySpec,
-    pub wake_mode: WakeMode,
-    /// When `wake_mode == SpecificKey`, if `true`, pressing the separate `wake_hotkey`
-    /// wakes the screen (toggle_hotkey always works too).
+    /// When `true`, pressing the separate `wake_hotkey` wakes the screen
+    /// (`toggle_hotkey` always works too).
     pub use_separate_wake_hotkey: bool,
     pub wake_hotkey: HotkeySpec,
     /// Ignore synthetic/injected keystrokes from AI Agents (SendInput / CGEventPost).
@@ -265,7 +239,6 @@ impl Default for AppConfig {
             display_scope: DisplayScope::All,
             selected_display_ids: Vec::new(),
             toggle_hotkey: HotkeySpec::default_toggle(),
-            wake_mode: WakeMode::SpecificKey,
             use_separate_wake_hotkey: false,
             wake_hotkey: HotkeySpec::default_wake(),
             ignore_injected_input: true,
@@ -301,10 +274,6 @@ impl AppConfig {
             ),
         );
         m.insert("toggle_hotkey".into(), self.toggle_hotkey.to_json());
-        m.insert(
-            "wake_mode".into(),
-            JsonValue::String(self.wake_mode.as_str().into()),
-        );
         m.insert(
             "use_separate_wake_hotkey".into(),
             JsonValue::Bool(self.use_separate_wake_hotkey),
@@ -381,9 +350,6 @@ impl AppConfig {
         }
         if let Some(v) = obj.get("toggle_hotkey") {
             cfg.toggle_hotkey = HotkeySpec::from_json(v, cfg.toggle_hotkey.clone());
-        }
-        if let Some(v) = obj.get("wake_mode").and_then(|v| v.as_str()) {
-            cfg.wake_mode = WakeMode::from_str_lossy(v);
         }
         if let Some(v) = obj.get("use_separate_wake_hotkey").and_then(|v| v.as_bool()) {
             cfg.use_separate_wake_hotkey = v;

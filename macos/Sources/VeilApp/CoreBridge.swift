@@ -73,42 +73,6 @@ enum WallpaperFit: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-enum WakeMode: String, Codable, CaseIterable, Identifiable {
-    case specificKey = "specific_key"
-    case anyPhysicalKey = "any_physical_key"
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .specificKey: return L10n.tr("仅按快捷键亮屏", "Hotkey Only")
-        case .anyPhysicalKey: return L10n.tr("敲任意键亮屏", "Any Physical Key")
-        }
-    }
-
-    var subtitle: String {
-        switch self {
-        case .specificKey:
-            return L10n.tr(
-                "最省心且无需额外权限。AI 自动打字或旁人误碰键盘都不会亮屏，只有按快捷键才会恢复。",
-                "Zero extra permissions required. Neither AI typing nor accidental bumps wake the screen—only your shortcut does."
-            )
-        case .anyPhysicalKey:
-            return L10n.tr(
-                "敲一下键盘就能立刻亮屏；自动识别真人和 AI，不会因 AI 自动输入而误亮屏。",
-                "Press any physical key to wake instantly. Automatically filters out synthetic keystrokes injected by AI Agents."
-            )
-        }
-    }
-
-    var systemImage: String {
-        switch self {
-        case .specificKey: return "command"
-        case .anyPhysicalKey: return "keyboard"
-        }
-    }
-}
-
 enum DisplayScope: String, Codable, CaseIterable, Identifiable {
     case all = "all"
     case selected = "selected"
@@ -158,7 +122,6 @@ struct VeilConfig: Codable, Equatable {
     var displayScope: DisplayScope = .all
     var selectedDisplayIds: [String] = []
     var toggleHotkey: HotkeySpec = .defaultToggle
-    var wakeMode: WakeMode = .specificKey
     var useSeparateWakeHotkey: Bool = false
     var wakeHotkey: HotkeySpec = .defaultWake
     var ignoreInjectedInput: Bool = true
@@ -178,7 +141,6 @@ struct VeilConfig: Codable, Equatable {
         case displayScope = "display_scope"
         case selectedDisplayIds = "selected_display_ids"
         case toggleHotkey = "toggle_hotkey"
-        case wakeMode = "wake_mode"
         case useSeparateWakeHotkey = "use_separate_wake_hotkey"
         case wakeHotkey = "wake_hotkey"
         case ignoreInjectedInput = "ignore_injected_input"

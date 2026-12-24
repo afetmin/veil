@@ -34,7 +34,7 @@ mod windows_app {
     use std::cell::RefCell;
     use std::mem::size_of;
     use std::rc::Rc;
-    use veil_core::{AppConfig, DisplayScope, VeilEngine, VeilMode, WakeMode};
+    use veil_core::{AppConfig, DisplayScope, VeilEngine, VeilMode};
 
     const APP_CLASS: &str = "VeilTrayOwnerWindow";
     const TRAY_ICON_ID: UINT = 1;
@@ -42,8 +42,6 @@ mod windows_app {
     const MENU_TOGGLE: usize = 2001;
     const MENU_MODE_PURE: usize = 2002;
     const MENU_MODE_STEALTH: usize = 2003;
-    const MENU_WAKE_SPECIFIC: usize = 2004;
-    const MENU_WAKE_ANY: usize = 2005;
     const MENU_DISPLAY_ALL: usize = 2010;
     const MENU_DISPLAY_BASE: usize = 2020;
     const MENU_SETTINGS: usize = 2090;
@@ -93,7 +91,7 @@ mod windows_app {
 
         fn apply_hotkeys(&mut self) {
             let cfg = self.engine.config().clone();
-            let separate = cfg.wake_mode == WakeMode::SpecificKey && cfg.use_separate_wake_hotkey;
+            let separate = cfg.use_separate_wake_hotkey;
             let (toggle_ok, wake_ok) = input_native::register_hotkeys(
                 self.hwnd,
                 &cfg.toggle_hotkey,
@@ -171,12 +169,7 @@ mod windows_app {
                 &window_ids,
             );
 
-            input_native::start_physical_hook(
-                self.hwnd,
-                cfg.wake_mode,
-                cfg.ignore_injected_input,
-                350,
-            );
+            input_native::start_physical_hook(self.hwnd, cfg.ignore_injected_input, 350);
             self.update_tray_appearance();
         }
 
@@ -305,20 +298,6 @@ mod windows_app {
                 }
                 AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
 
-                append_item(
-                    menu,
-                    MENU_WAKE_SPECIFIC,
-                    tr("亮屏方式：仅按快捷键", "Wake: Hotkey Only"),
-                    cfg.wake_mode == WakeMode::SpecificKey,
-                );
-                append_item(
-                    menu,
-                    MENU_WAKE_ANY,
-                    tr("亮屏方式：敲任意键（忽略 AI）", "Wake: Any Physical Key"),
-                    cfg.wake_mode == WakeMode::AnyPhysicalKey,
-                );
-                AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
-
                 append_item(menu, MENU_SETTINGS, tr("设置…", "Settings…"), false);
                 append_item(menu, MENU_EXIT, tr("退出 Veil", "Quit Veil"), false);
 
@@ -337,16 +316,6 @@ mod windows_app {
                 MENU_MODE_STEALTH => {
                     let mut cfg = self.engine.config().clone();
                     cfg.mode = VeilMode::Stealth;
-                    self.update_config(cfg);
-                }
-                MENU_WAKE_SPECIFIC => {
-                    let mut cfg = self.engine.config().clone();
-                    cfg.wake_mode = WakeMode::SpecificKey;
-                    self.update_config(cfg);
-                }
-                MENU_WAKE_ANY => {
-                    let mut cfg = self.engine.config().clone();
-                    cfg.wake_mode = WakeMode::AnyPhysicalKey;
                     self.update_config(cfg);
                 }
                 MENU_DISPLAY_ALL => {

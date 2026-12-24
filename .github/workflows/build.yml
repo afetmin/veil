@@ -106,7 +106,7 @@ jobs:
           ### Highlights
           - **Pure Black / Stealth Screensaver**: Instantly black out your display or show a custom wallpaper, minimal clock, or solid color while AI Agents and remote tools keep seeing and controlling your desktop.
           - **Per-Display Selection**: Visual display layout picker to shield all monitors or any specific display(s) independently.
-          - **Keyboard-Only Wake + Filters Agent Input**: Moving the mouse will not accidentally wake the screen; wake via hotkey or any physical keypress (automatically ignores synthetic input from AI Agents).
+          - **Hotkey-Only Wake + Filters Agent Input**: Moving the mouse or AI Agent synthetic typing will not accidentally wake the screen—restore only via your shortcut or emergency safeguard.
           - **Anti-Lockout Safeguards**: On macOS, zero-permission emergency shortcut `⌃⌥⌘⎋` (plus triple-`Esc` when Input Monitoring is enabled) always restores displays, with auto-restore on lock/sleep/crash. On Windows, triple-`Esc` always restores displays, with auto-restore on suspend and crash DDC recovery.
           EOF
             if [ -n "$CHANGELOG" ]; then
@@ -132,7 +132,7 @@ jobs:
           ### 核心特性
           - **全黑息屏 / 伪装屏保**：一键黑屏或显示自定义壁纸/极简时钟/纯色待机画面，同时 AI Agent 与远程工具照常看清并操作。
           - **多屏幕自由选择**：可视化屏幕排布图，支持全部屏幕或自由点选任意屏幕独立遮挡。
-          - **仅键盘亮屏 + 过滤 AI 输入**：移动鼠标不会误触亮屏；支持仅按快捷键亮屏或敲任意键亮屏（自动忽略 AI 模拟打字）。
+          - **仅快捷键亮屏 + 防误触**：移动鼠标或 AI 模拟打字都不会误触亮屏，仅支持通过快捷键或紧急兜底恢复。
           - **防锁死保障**：macOS 内置零权限紧急恢复组合键 `⌃⌥⌘⎋`（开启输入监控后也支持连按 3 次 `Esc`），并在锁屏/休眠/异常重启时自动恢复；Windows 随时连按 3 次 `Esc` 强制恢复，支持休眠自动恢复与异常退出 DDC 亮度复原。
           EOF
           } | sed 's/^          //' > release_notes.md

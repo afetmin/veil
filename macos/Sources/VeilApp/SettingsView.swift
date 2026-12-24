@@ -124,6 +124,9 @@ struct SettingsView: View {
         .onAppear {
             controller.refreshPermissions()
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            controller.refreshPermissions()
+        }
     }
 
     // MARK: - Navigation History
@@ -787,136 +790,67 @@ private struct WakeAndSafetyPane: View {
     var body: some View {
         Form {
             Section {
-                VStack(spacing: 10) {
-                    OptionCardRow(
-                        icon: WakeMode.specificKey.systemImage,
-                        title: WakeMode.specificKey.title,
-                        badge: L10n.tr("推荐", "Recommended"),
-                        description: WakeMode.specificKey.subtitle,
-                        isSelected: controller.config.wakeMode == .specificKey
-                    ) {
-                        withAnimation(.easeInOut(duration: 0.16)) {
-                            controller.updateConfig { $0.wakeMode = .specificKey }
-                        }
-                    }
-
-                    OptionCardRow(
-                        icon: WakeMode.anyPhysicalKey.systemImage,
-                        title: WakeMode.anyPhysicalKey.title,
-                        badge: nil,
-                        description: WakeMode.anyPhysicalKey.subtitle,
-                        isSelected: controller.config.wakeMode == .anyPhysicalKey
-                    ) {
-                        withAnimation(.easeInOut(duration: 0.16)) {
-                            controller.updateConfig { $0.wakeMode = .anyPhysicalKey }
-                        }
-                    }
-                }
-                .padding(.vertical, 2)
-
-                if controller.config.wakeMode == .specificKey {
-                    Toggle(isOn: Binding(
-                        get: { controller.config.useSeparateWakeHotkey },
-                        set: { v in controller.updateConfig { $0.useSeparateWakeHotkey = v } }
-                    )) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(L10n.tr("单独设置一个恢复快捷键", "Use a Separate Wake Shortcut"))
-                            Text(
-                                controller.config.useSeparateWakeHotkey
-                                    ? L10n.tr("开启遮屏和恢复亮屏使用不同的快捷键。", "Use distinct shortcuts for blacking out and waking.")
-                                    : L10n.tr(
-                                        "当前与开启快捷键相同，再按一次 \(controller.config.toggleHotkey.label) 即可亮屏。",
-                                        "Uses the same toggle shortcut (\(controller.config.toggleHotkey.label)) to wake."
-                                    )
-                            )
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        }
-                    }
-                    .toggleStyle(.switch)
-
-                    if controller.config.useSeparateWakeHotkey {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack(spacing: 10) {
-                                Text(L10n.tr("专用恢复快捷键", "Dedicated Wake Shortcut"))
-                                Spacer()
-                                if controller.config.wakeHotkey != .defaultWake {
-                                    Button {
-                                        controller.updateConfig { $0.wakeHotkey = .defaultWake }
-                                    } label: {
-                                        Image(systemName: "arrow.counterclockwise")
-                                            .font(.system(size: 11, weight: .medium))
-                                    }
-                                    .buttonStyle(.borderless)
-                                    .foregroundStyle(.secondary)
-                                    .help(L10n.tr("恢复默认 \(HotkeySpec.defaultWake.label)", "Reset to \(HotkeySpec.defaultWake.label)"))
-                                }
-                                HotkeyRecorderView(
-                                    hotkey: controller.config.wakeHotkey,
-                                    onRecordingChange: { controller.setHotkeysSuspended($0) }
-                                ) { next in
-                                    controller.updateConfig { $0.wakeHotkey = next }
-                                }
-                            }
-
-                            if controller.wakeHotkeyConflict {
-                                Label(
-                                    L10n.tr(
-                                        "恢复快捷键 \(controller.config.wakeHotkey.label) 已被占用，请更换一个组合键。",
-                                        "Wake shortcut \(controller.config.wakeHotkey.label) is already in use. Please choose another."
-                                    ),
-                                    systemImage: "exclamationmark.triangle.fill"
+                Toggle(isOn: Binding(
+                    get: { controller.config.useSeparateWakeHotkey },
+                    set: { v in controller.updateConfig { $0.useSeparateWakeHotkey = v } }
+                )) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L10n.tr("单独设置一个恢复快捷键", "Use a Separate Wake Shortcut"))
+                        Text(
+                            controller.config.useSeparateWakeHotkey
+                                ? L10n.tr("开启遮屏和恢复亮屏使用不同的快捷键。", "Use distinct shortcuts for blacking out and waking.")
+                                : L10n.tr(
+                                    "当前与开启快捷键相同，再按一次 \(controller.config.toggleHotkey.label) 即可亮屏。",
+                                    "Uses the same toggle shortcut (\(controller.config.toggleHotkey.label)) to wake."
                                 )
-                                .font(.caption)
-                                .foregroundStyle(.orange)
-                            }
-                        }
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     }
                 }
+                .toggleStyle(.switch)
 
-                if controller.config.wakeMode == .anyPhysicalKey {
-                    HStack(spacing: 12) {
-                        Image(systemName: controller.hasInputMonitoring ? "checkmark.shield.fill" : "exclamationmark.triangle.fill")
-                            .font(.system(size: 18))
-                            .foregroundStyle(controller.hasInputMonitoring ? .green : .orange)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(
-                                controller.hasInputMonitoring
-                                    ? L10n.tr("已开启「输入监控」权限", "Input Monitoring Granted")
-                                    : L10n.tr("需要开启「输入监控」权限", "Input Monitoring Required")
-                            )
-                            .fontWeight(.medium)
-                            Text(
-                                controller.hasInputMonitoring
-                                    ? L10n.tr("现在敲击键盘任意键即可亮屏，同时会自动忽略 AI 模拟打字。", "Any physical keypress wakes the screen while synthetic AI typing is ignored.")
-                                    : L10n.tr("仅用于识别你的真实键盘按键，避免 AI 后台打字时误触发亮屏。", "Required to distinguish real hardware keypresses from synthetic AI Agent input.")
+                if controller.config.useSeparateWakeHotkey {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 10) {
+                            Text(L10n.tr("专用恢复快捷键", "Dedicated Wake Shortcut"))
+                            Spacer()
+                            if controller.config.wakeHotkey != .defaultWake {
+                                Button {
+                                    controller.updateConfig { $0.wakeHotkey = .defaultWake }
+                                } label: {
+                                    Image(systemName: "arrow.counterclockwise")
+                                        .font(.system(size: 11, weight: .medium))
+                                }
+                                .buttonStyle(.borderless)
+                                .foregroundStyle(.secondary)
+                                .help(L10n.tr("恢复默认 \(HotkeySpec.defaultWake.label)", "Reset to \(HotkeySpec.defaultWake.label)"))
+                            }
+                            HotkeyRecorderView(
+                                hotkey: controller.config.wakeHotkey,
+                                onRecordingChange: { controller.setHotkeysSuspended($0) }
+                            ) { next in
+                                controller.updateConfig { $0.wakeHotkey = next }
+                            }
+                        }
+
+                        if controller.wakeHotkeyConflict {
+                            Label(
+                                L10n.tr(
+                                    "恢复快捷键 \(controller.config.wakeHotkey.label) 已被占用，请更换一个组合键。",
+                                    "Wake shortcut \(controller.config.wakeHotkey.label) is already in use. Please choose another."
+                                ),
+                                systemImage: "exclamationmark.triangle.fill"
                             )
                             .font(.caption)
-                            .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        if !controller.hasInputMonitoring {
-                            Button(L10n.tr("去开启", "Grant")) {
-                                controller.requestInputMonitoring()
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.small)
-
-                            Button {
-                                controller.refreshPermissions()
-                            } label: {
-                                Image(systemName: "arrow.clockwise")
-                            }
-                            .controlSize(.small)
-                            .help(L10n.tr("刷新权限状态", "Refresh permission status"))
+                            .foregroundStyle(.orange)
                         }
                     }
-                    .padding(.vertical, 2)
                 }
             } header: {
                 Text(L10n.tr("如何恢复亮屏", "How to Wake"))
             } footer: {
-                Text(L10n.tr("为防止误触，移动或点击鼠标不会亮屏，仅支持通过键盘恢复。", "Mouse movement and clicks never wake the display—keyboard only."))
+                Text(L10n.tr("为防止误触，移动或点击鼠标及 AI 自动打字都不会亮屏，仅支持通过快捷键或紧急兜底恢复。", "Mouse activity and synthetic AI typing never wake the display—restore via shortcut or emergency safeguard."))
             }
 
             Section {
@@ -932,6 +866,30 @@ private struct WakeAndSafetyPane: View {
                         Text(emergencySafeguardText)
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 8)
+                    if controller.hasInputMonitoring {
+                        Label(L10n.tr("连按 Esc 已就绪", "Triple-Esc Ready"), systemImage: "checkmark.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.green)
+                            .fixedSize()
+                    } else {
+                        HStack(spacing: 6) {
+                            Button(L10n.tr("开启输入监控", "Grant Access")) {
+                                controller.requestInputMonitoring()
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+
+                            Button {
+                                controller.refreshPermissions()
+                            } label: {
+                                Image(systemName: "arrow.clockwise")
+                            }
+                            .controlSize(.small)
+                            .help(L10n.tr("刷新权限状态", "Refresh permission status"))
+                        }
                     }
                 }
                 .padding(.vertical, 2)

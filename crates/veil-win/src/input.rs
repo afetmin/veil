@@ -6,6 +6,7 @@ use veil_core::{MOD_ALT, MOD_CTRL, MOD_META, MOD_SHIFT};
 pub const HOTKEY_ID_TOGGLE: i32 = 1;
 pub const HOTKEY_ID_WAKE: i32 = 2;
 
+#[allow(dead_code)]
 pub fn is_modifier_vk(vk: u32) -> bool {
     matches!(
         vk,
@@ -52,11 +53,10 @@ pub mod native {
     use super::*;
     use crate::win32::*;
     use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
-    use veil_core::{HotkeySpec, WakeMode};
+    use veil_core::HotkeySpec;
 
     static HOOK_HANDLE: AtomicIsize = AtomicIsize::new(0);
     static TARGET_HWND: AtomicIsize = AtomicIsize::new(0);
-    static WAKE_ON_ANY_PHYSICAL: AtomicBool = AtomicBool::new(false);
     static IGNORE_INJECTED: AtomicBool = AtomicBool::new(true);
     static IGNORE_UNTIL_TICK: AtomicU64 = AtomicU64::new(0);
     static ESC_T1: AtomicU64 = AtomicU64::new(0);
@@ -120,15 +120,9 @@ pub mod native {
         }
     }
 
-    /// Installs the physical-only keyboard hook while Veil is active.
-    pub fn start_physical_hook(
-        hwnd: HWND,
-        wake_mode: WakeMode,
-        ignore_injected: bool,
-        grace_ms: u64,
-    ) {
+    /// Installs the physical-only keyboard hook while Veil is active (for triple-Esc safeguard).
+    pub fn start_physical_hook(hwnd: HWND, ignore_injected: bool, grace_ms: u64) {
         TARGET_HWND.store(hwnd as isize, Ordering::SeqCst);
-        WAKE_ON_ANY_PHYSICAL.store(wake_mode == WakeMode::AnyPhysicalKey, Ordering::SeqCst);
         IGNORE_INJECTED.store(ignore_injected, Ordering::SeqCst);
         ESC_T1.store(0, Ordering::SeqCst);
         ESC_T2.store(0, Ordering::SeqCst);
@@ -185,13 +179,6 @@ pub mod native {
                             ESC_T1.store(t2, Ordering::Relaxed);
                             ESC_T2.store(now, Ordering::Relaxed);
                         }
-                    }
-
-                    if !should_wake
-                        && WAKE_ON_ANY_PHYSICAL.load(Ordering::Relaxed)
-                        && !is_modifier_vk(vk)
-                    {
-                        should_wake = true;
                     }
 
                     if should_wake {

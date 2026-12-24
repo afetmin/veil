@@ -7,7 +7,7 @@ use crate::l10n::tr;
 use crate::win32::*;
 use std::mem::size_of;
 use veil_core::{
-    parse_hex_rgb, AppConfig, DisplayScope, HotkeySpec, StealthStyle, VeilMode, WakeMode,
+    parse_hex_rgb, AppConfig, DisplayScope, HotkeySpec, StealthStyle, VeilMode,
     WallpaperFit, MOD_ALT, MOD_CTRL, MOD_META, MOD_SHIFT,
 };
 
@@ -26,8 +26,6 @@ const IDC_WALLPAPER_BROWSE: i32 = 1033;
 const IDC_COLOR_EDIT: i32 = 1034;
 const IDC_CLOCK_CHECK: i32 = 1035;
 const IDC_CAPTION_EDIT: i32 = 1036;
-const IDC_WAKE_SPECIFIC: i32 = 1040;
-const IDC_WAKE_ANY: i32 = 1041;
 const IDC_HOTKEY_COMBO: i32 = 1042;
 const IDC_AUTOSTART_CHECK: i32 = 1043;
 const IDC_BTN_SAVE: i32 = 1050;
@@ -102,7 +100,7 @@ impl LayoutMetrics {
         let card3_h = 158;
 
         let card4_y = card3_y + card3_h + 8;
-        let card4_h = 134;
+        let card4_h = 74;
 
         let footer_y = card4_y + card4_h + 10;
         let footer_h = 52;
@@ -146,7 +144,6 @@ struct SettingsState {
     display_checked: Vec<bool>,
     stealth_style: StealthStyle,
     show_clock: bool,
-    wake_mode: WakeMode,
     autostart: bool,
     is_active: bool,
     saved_toast: bool,
@@ -373,7 +370,6 @@ pub fn open_settings_window(
             display_checked,
             stealth_style: config.stealth_style,
             show_clock: config.stealth_show_clock,
-            wake_mode: config.wake_mode,
             autostart: is_autostart_enabled(),
             is_active,
             saved_toast: false,
@@ -739,36 +735,6 @@ unsafe fn build_controls(
         IDC_AUTOSTART_CHECK,
     );
 
-    let wake_y = layout.card4_y + 68;
-    add_ctrl(
-        hwnd,
-        hinst,
-        font,
-        dpi,
-        "BUTTON",
-        tr("仅按快捷键亮屏", "Hotkey Only"),
-        BS_OWNERDRAW | WS_TABSTOP,
-        32,
-        wake_y,
-        263,
-        44,
-        IDC_WAKE_SPECIFIC,
-    );
-    add_ctrl(
-        hwnd,
-        hinst,
-        font,
-        dpi,
-        "BUTTON",
-        tr("敲任意键亮屏", "Any Physical Key"),
-        BS_OWNERDRAW | WS_TABSTOP,
-        305,
-        wake_y,
-        263,
-        44,
-        IDC_WAKE_ANY,
-    );
-
     // Bottom Action Bar
     let btn_y = layout.footer_y + 10;
     add_ctrl(
@@ -1038,9 +1004,7 @@ unsafe extern "system" fn settings_wnd_proc(
                     IDC_SCOPE_ALL => {
                         st.scope_all = !st.scope_all;
                         if st.scope_all {
-                            for checked in &mut st.display_checked {
-                                *checked = true;
-                            }
+                            st.display_checked.fill(true);
                         }
                         InvalidateRect(GetDlgItem(hwnd, IDC_SCOPE_ALL), std::ptr::null(), FALSE);
                         sync_control_enabled_states(hwnd);
@@ -1062,18 +1026,6 @@ unsafe extern "system" fn settings_wnd_proc(
                     IDC_CLOCK_CHECK => {
                         st.show_clock = !st.show_clock;
                         InvalidateRect(GetDlgItem(hwnd, IDC_CLOCK_CHECK), std::ptr::null(), FALSE);
-                        return 0;
-                    }
-                    IDC_WAKE_SPECIFIC => {
-                        st.wake_mode = WakeMode::SpecificKey;
-                        InvalidateRect(GetDlgItem(hwnd, IDC_WAKE_SPECIFIC), std::ptr::null(), FALSE);
-                        InvalidateRect(GetDlgItem(hwnd, IDC_WAKE_ANY), std::ptr::null(), FALSE);
-                        return 0;
-                    }
-                    IDC_WAKE_ANY => {
-                        st.wake_mode = WakeMode::AnyPhysicalKey;
-                        InvalidateRect(GetDlgItem(hwnd, IDC_WAKE_SPECIFIC), std::ptr::null(), FALSE);
-                        InvalidateRect(GetDlgItem(hwnd, IDC_WAKE_ANY), std::ptr::null(), FALSE);
                         return 0;
                     }
                     IDC_AUTOSTART_CHECK => {
@@ -1701,30 +1653,6 @@ unsafe fn draw_owner_button(dis: &DRAWITEMSTRUCT, st: &SettingsState) {
             None,
             tr("自定义壁纸 / 时钟 / 纯色", "Wallpaper, clock, or color"),
         ),
-        IDC_WAKE_SPECIFIC => draw_option_card(
-            mem_dc,
-            w,
-            h,
-            st,
-            st.wake_mode == WakeMode::SpecificKey,
-            hovered,
-            pressed,
-            tr("仅按快捷键亮屏", "Hotkey Only"),
-            Some(tr("推荐", "Rec")),
-            tr("移动鼠标不亮屏，防误触", "Mouse never wakes display"),
-        ),
-        IDC_WAKE_ANY => draw_option_card(
-            mem_dc,
-            w,
-            h,
-            st,
-            st.wake_mode == WakeMode::AnyPhysicalKey,
-            hovered,
-            pressed,
-            tr("敲任意键亮屏", "Any Physical Key"),
-            None,
-            tr("自动忽略 AI 模拟输入", "Ignores synthetic AI input"),
-        ),
         IDC_DDC_CHECK => draw_checkbox(
             mem_dc,
             w,
@@ -2350,7 +2278,6 @@ unsafe fn read_config_from_controls(hwnd: HWND, st: &SettingsState) -> AppConfig
         };
     }
 
-    cfg.wake_mode = st.wake_mode;
     cfg.ignore_injected_input = true;
     cfg
 }

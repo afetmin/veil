@@ -241,14 +241,6 @@ final class VeilController: ObservableObject {
                 let nowMs = UInt64(Date().timeIntervalSince1970 * 1000)
                 if self.core.registerEscapePress(nowMs: nowMs) {
                     self.deactivateVeil()
-                    return
-                }
-            }
-
-            if self.config.wakeMode == .anyPhysicalKey {
-                // Ignore pure modifier-only presses (0xE0..0xE7) so holding Command/Option alone doesn't flicker
-                if hidUsage < 0xE0 || hidUsage > 0xE7 {
-                    self.deactivateVeil()
                 }
             }
         }
@@ -260,7 +252,7 @@ final class VeilController: ObservableObject {
     }
 
     private func applyHotkeys() {
-        let enableSeparate = (config.wakeMode == .specificKey && config.useSeparateWakeHotkey)
+        let enableSeparate = config.useSeparateWakeHotkey
         let result = inputMonitor.updateHotkeys(
             toggle: config.toggleHotkey,
             wake: config.wakeHotkey,
