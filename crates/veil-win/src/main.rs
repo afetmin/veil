@@ -52,6 +52,7 @@ mod windows_app {
     struct AppState {
         hwnd: HWND,
         settings_hwnd: HWND,
+        icon_app: HICON,
         icon_idle: HICON,
         icon_active: HICON,
         engine: VeilEngine,
@@ -227,6 +228,14 @@ mod windows_app {
             copy_wide_fixed(&tip, &mut self.nid.szTip);
             unsafe {
                 let _ = Shell_NotifyIconW(NIM_MODIFY, &self.nid);
+                if !self.settings_hwnd.is_null() {
+                    let _ = PostMessageW(
+                        self.settings_hwnd,
+                        WM_VEIL_STATE_SYNC,
+                        usize::from(active),
+                        0,
+                    );
+                }
             }
         }
 
@@ -388,6 +397,7 @@ mod windows_app {
     pub fn run() {
         unsafe {
             let _ = SetProcessDPIAware();
+            enable_app_dark_mode();
 
             // Prevent duplicate instances
             let mutex_name = wide("Global\\VeilScreenAppMutex");
@@ -396,8 +406,10 @@ mod windows_app {
                 return;
             }
 
-            let icon_idle = create_veil_icon(false);
-            let icon_active = create_veil_icon(true);
+            let tray_sz = GetSystemMetrics(SM_CXSMICON).max(16);
+            let icon_idle = create_veil_icon_sized(tray_sz, false);
+            let icon_active = create_veil_icon_sized(tray_sz, true);
+            let app_icon = create_veil_icon(false);
 
             let hinst = GetModuleHandleW(std::ptr::null());
             let class_w = wide(APP_CLASS);
@@ -408,7 +420,7 @@ mod windows_app {
                 cbClsExtra: 0,
                 cbWndExtra: 0,
                 hInstance: hinst,
-                hIcon: icon_idle,
+                hIcon: app_icon,
                 hCursor: std::ptr::null_mut(),
                 hbrBackground: std::ptr::null_mut(),
                 lpszMenuName: std::ptr::null(),
@@ -435,6 +447,7 @@ mod windows_app {
             if hwnd.is_null() {
                 let _ = DestroyIcon(icon_idle);
                 let _ = DestroyIcon(icon_active);
+                let _ = DestroyIcon(app_icon);
                 return;
             }
 
@@ -456,6 +469,7 @@ mod windows_app {
             let state = Rc::new(RefCell::new(AppState {
                 hwnd,
                 settings_hwnd: std::ptr::null_mut(),
+                icon_app: app_icon,
                 icon_idle,
                 icon_active,
                 engine,
@@ -491,6 +505,7 @@ mod windows_app {
                 st.deactivate_veil();
                 input_native::unregister_hotkeys(hwnd);
                 let _ = Shell_NotifyIconW(NIM_DELETE, &st.nid);
+                let _ = DestroyIcon(st.icon_app);
                 let _ = DestroyIcon(st.icon_idle);
                 let _ = DestroyIcon(st.icon_active);
             }
@@ -598,9 +613,17 @@ mod windows_app {
     }
 
     fn open_settings_for(state_rc: &Rc<RefCell<AppState>>) {
-        let Ok((owner, cfg, mut settings_hwnd, app_icon)) = state_rc
+        let Ok((owner, cfg, mut settings_hwnd, app_icon, is_active)) = state_rc
             .try_borrow()
-            .map(|st| (st.hwnd, st.engine.config().clone(), st.settings_hwnd, st.icon_idle))
+            .map(|st| {
+                (
+                    st.hwnd,
+                    st.engine.config().clone(),
+                    st.settings_hwnd,
+                    st.icon_app,
+                    st.engine.is_active(),
+                )
+            })
         else {
             return;
         };
@@ -613,6 +636,7 @@ mod windows_app {
             &mut settings_hwnd,
             app_icon,
             &cfg,
+            is_active,
             Box::new(move |new_cfg| {
                 if let Ok(mut st) = rc_save.try_borrow_mut() {
                     st.update_config(new_cfg);

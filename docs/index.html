@@ -6,7 +6,7 @@
   <title>Veil — 屏幕熄灭，AI 照常运行</title>
   <meta name="description" content="极轻量跨平台原生一键黑屏工具。旁人见纯黑屏幕，AI Agent 依然照常截屏、点击与输入。">
   <meta name="theme-color" content="#07080b">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2307080b'/%3E%3Cpath d='M7 10.5L16 23.5L25 10.5' stroke='%23f2f4f8' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Cline x1='7' y1='16' x2='25' y2='16' stroke='%23f59e0b' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -16,10 +16,27 @@
   <!-- Minimal Topbar -->
   <header class="topbar">
     <a class="brand" href="#top" aria-label="Veil">
-      <svg viewBox="0 0 28 28" width="22" height="22" fill="none" aria-hidden="true">
-        <rect x="2" y="2" width="24" height="24" rx="6.5" stroke="currentColor" stroke-width="1.5" stroke-opacity="0.28"/>
-        <path d="M7.5 9.2L14 19.6L20.5 9.2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
-        <line x1="6.5" y1="14.2" x2="21.5" y2="14.2" stroke="var(--accent-amber)" stroke-width="1.8" stroke-linecap="round"/>
+      <svg viewBox="0 0 64 64" width="24" height="24" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="brand-veil-bg" x1="32" y1="3" x2="32" y2="61" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#1c2133"/>
+            <stop offset="100%" stop-color="#0a0d14"/>
+          </linearGradient>
+          <radialGradient id="brand-veil-halo" cx="32" cy="32" r="28" gradientUnits="userSpaceOnUse">
+            <stop offset="32%" stop-color="#739efa" stop-opacity="0.34"/>
+            <stop offset="100%" stop-color="#739efa" stop-opacity="0"/>
+          </radialGradient>
+          <clipPath id="brand-veil-clip">
+            <rect x="3" y="3" width="58" height="58" rx="13.2"/>
+          </clipPath>
+        </defs>
+        <g clip-path="url(#brand-veil-clip)">
+          <rect x="3" y="3" width="58" height="58" fill="url(#brand-veil-bg)"/>
+          <circle cx="32" cy="32" r="28" fill="url(#brand-veil-halo)"/>
+          <circle cx="32" cy="32" r="16.6" fill="#ebf2ff" fill-opacity="0.95"/>
+          <circle cx="36.8" cy="29.2" r="15.2" fill="#0d0f1a"/>
+        </g>
+        <rect x="3" y="3" width="58" height="58" rx="13.2" stroke="#ffffff" stroke-opacity="0.2" stroke-width="1.5"/>
       </svg>
       <span class="brand-name">Veil</span>
     </a>

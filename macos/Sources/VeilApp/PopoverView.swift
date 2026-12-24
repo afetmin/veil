@@ -36,14 +36,8 @@ struct PopoverView: View {
 
     private var headerRow: some View {
         HStack(spacing: 10) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(controller.isActive ? Color.accentColor.opacity(0.18) : Color.primary.opacity(0.07))
-                    .frame(width: 30, height: 30)
-                Image(systemName: controller.isActive ? "eye.slash.fill" : "moon.stars.fill")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(controller.isActive ? Color.accentColor : .primary)
-            }
+            VeilCrescentMark(active: controller.isActive)
+                .frame(width: 30, height: 30)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text("Veil")
@@ -284,6 +278,78 @@ struct PopoverView: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Brand crescent icon matching Veil's unified app icon across macOS, Windows, and web.
+private struct VeilCrescentMark: View {
+    let active: Bool
+
+    var body: some View {
+        Canvas { context, size in
+            let s = min(size.width, size.height)
+            let rect = CGRect(x: 0.5, y: 0.5, width: s - 1, height: s - 1)
+            let corner = rect.width * 0.24
+            let cardPath = Path(roundedRect: rect, cornerRadius: corner, style: .continuous)
+
+            context.drawLayer { layer in
+                layer.clip(to: cardPath)
+
+                let bgGradient = Gradient(colors: [
+                    Color(red: 0.11, green: 0.13, blue: 0.20),
+                    Color(red: 0.04, green: 0.05, blue: 0.08)
+                ])
+                layer.fill(
+                    cardPath,
+                    with: .linearGradient(
+                        bgGradient,
+                        startPoint: CGPoint(x: s * 0.5, y: 0),
+                        endPoint: CGPoint(x: s * 0.5, y: s)
+                    )
+                )
+
+                let center = CGPoint(x: s * 0.5, y: s * 0.5)
+                let haloColor = active
+                    ? Color(red: 0.96, green: 0.62, blue: 0.04)
+                    : Color(red: 0.45, green: 0.62, blue: 0.98)
+                let halo = Gradient(colors: [haloColor.opacity(0.38), haloColor.opacity(0)])
+                layer.fill(
+                    Path(ellipseIn: CGRect(x: 0, y: 0, width: s, height: s)),
+                    with: .radialGradient(halo, center: center, startRadius: s * 0.14, endRadius: s * 0.48)
+                )
+
+                let outerR = s * 0.27
+                let moonColor = active
+                    ? Color(red: 0.98, green: 0.78, blue: 0.24)
+                    : Color(red: 0.92, green: 0.95, blue: 1.0).opacity(0.95)
+                layer.fill(
+                    Path(ellipseIn: CGRect(
+                        x: center.x - outerR,
+                        y: center.y - outerR,
+                        width: outerR * 2,
+                        height: outerR * 2
+                    )),
+                    with: .color(moonColor)
+                )
+
+                let shadowR = s * 0.245
+                let shadowCenter = CGPoint(x: center.x + s * 0.08, y: center.y - s * 0.045)
+                layer.fill(
+                    Path(ellipseIn: CGRect(
+                        x: shadowCenter.x - shadowR,
+                        y: shadowCenter.y - shadowR,
+                        width: shadowR * 2,
+                        height: shadowR * 2
+                    )),
+                    with: .color(Color(red: 0.05, green: 0.06, blue: 0.10))
+                )
+            }
+
+            let borderColor = active
+                ? Color(red: 0.96, green: 0.62, blue: 0.04).opacity(0.55)
+                : Color.white.opacity(0.20)
+            context.stroke(cardPath, with: .color(borderColor), lineWidth: 1)
         }
     }
 }

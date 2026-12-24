@@ -1,5 +1,4 @@
 //! Direct, zero-dependency Win32 / GDI+ / DWM / DXVA2 FFI declarations for veil-win.
-#![cfg(windows)]
 #![allow(
     non_snake_case,
     non_camel_case_types,
@@ -50,6 +49,8 @@ pub const WS_CAPTION: DWORD = 0x00C0_0000;
 pub const WS_SYSMENU: DWORD = 0x0008_0000;
 pub const WS_MINIMIZEBOX: DWORD = 0x0002_0000;
 pub const WS_VSCROLL: DWORD = 0x0020_0000;
+pub const WS_CLIPCHILDREN: DWORD = 0x0200_0000;
+pub const WS_CLIPSIBLINGS: DWORD = 0x0400_0000;
 
 // Extended window styles
 pub const WS_EX_TOPMOST: DWORD = 0x0000_0008;
@@ -83,6 +84,8 @@ pub const WM_DESTROY: UINT = 0x0002;
 pub const WM_CLOSE: UINT = 0x0010;
 pub const WM_PAINT: UINT = 0x000F;
 pub const WM_ERASEBKGND: UINT = 0x0014;
+pub const WM_DRAWITEM: UINT = 0x002B;
+pub const WM_MEASUREITEM: UINT = 0x002C;
 pub const WM_SETFONT: UINT = 0x0030;
 pub const WM_SETICON: UINT = 0x0080;
 pub const WM_NCHITTEST: UINT = 0x0084;
@@ -93,8 +96,10 @@ pub const WM_CTLCOLORBTN: UINT = 0x0135;
 pub const WM_CTLCOLORDLG: UINT = 0x0136;
 pub const WM_CTLCOLOREDIT: UINT = 0x0133;
 pub const WM_CTLCOLORLISTBOX: UINT = 0x0134;
+pub const WM_MOUSEMOVE: UINT = 0x0200;
 pub const WM_LBUTTONUP: UINT = 0x0202;
 pub const WM_RBUTTONUP: UINT = 0x0205;
+pub const WM_MOUSELEAVE: UINT = 0x02A3;
 pub const WM_POWERBROADCAST: UINT = 0x0218;
 pub const WM_HOTKEY: UINT = 0x0312;
 pub const WM_DISPLAYCHANGE: UINT = 0x007E;
@@ -107,6 +112,14 @@ pub const ICON_BIG: WPARAM = 1;
 pub const LOGPIXELSX: i32 = 88;
 pub const BI_RGB: DWORD = 0;
 pub const DIB_RGB_COLORS: UINT = 0;
+pub const SM_CXICON: i32 = 11;
+pub const SM_CXSMICON: i32 = 49;
+pub const SPI_GETWORKAREA: UINT = 0x0030;
+pub const DI_NORMAL: UINT = 0x0003;
+pub const SRCCOPY: DWORD = 0x00CC_0020;
+pub const TME_LEAVE: DWORD = 0x0000_0002;
+pub const IDC_ARROW_ID: usize = 32512;
+pub const IDC_HAND_ID: usize = 32649;
 
 pub const HTTRANSPARENT: LRESULT = -1;
 
@@ -114,21 +127,41 @@ pub const HTTRANSPARENT: LRESULT = -1;
 pub const WM_TRAYICON: UINT = WM_APP + 1;
 pub const WM_VEIL_WAKE_REQUEST: UINT = WM_APP + 2;
 pub const WM_VEIL_REFRESH: UINT = WM_APP + 3;
+pub const WM_VEIL_STATE_SYNC: UINT = WM_APP + 4;
 
 // Button / Control styles & messages
 pub const BS_PUSHBUTTON: DWORD = 0x0000_0000;
 pub const BS_AUTOCHECKBOX: DWORD = 0x0000_0003;
 pub const BS_AUTORADIOBUTTON: DWORD = 0x0000_0009;
 pub const BS_GROUPBOX: DWORD = 0x0000_0007;
+pub const BS_OWNERDRAW: DWORD = 0x0000_000B;
+pub const BN_CLICKED: u16 = 0;
 pub const BM_GETCHECK: UINT = 0x00F0;
 pub const BM_SETCHECK: UINT = 0x00F1;
 pub const BST_UNCHECKED: WPARAM = 0;
 pub const BST_CHECKED: WPARAM = 1;
 pub const ES_AUTOHSCROLL: DWORD = 0x0080;
+pub const EN_SETFOCUS: u16 = 0x0100;
+pub const EN_KILLFOCUS: u16 = 0x0200;
+pub const EN_CHANGE: u16 = 0x0300;
 pub const CBS_DROPDOWNLIST: DWORD = 0x0003;
+pub const CBS_OWNERDRAWFIXED: DWORD = 0x0010;
+pub const CBS_HASSTRINGS: DWORD = 0x0200;
+pub const CBN_SELCHANGE: u16 = 1;
 pub const CB_ADDSTRING: UINT = 0x0143;
+pub const CB_GETLBTEXT: UINT = 0x0148;
+pub const CB_GETLBTEXTLEN: UINT = 0x0149;
 pub const CB_SETCURSEL: UINT = 0x014E;
 pub const CB_GETCURSEL: UINT = 0x0147;
+pub const CB_SETITEMHEIGHT: UINT = 0x0153;
+
+// Owner-draw constants
+pub const ODT_COMBOBOX: UINT = 3;
+pub const ODT_BUTTON: UINT = 4;
+pub const ODS_SELECTED: UINT = 0x0001;
+pub const ODS_DISABLED: UINT = 0x0004;
+pub const ODS_FOCUS: UINT = 0x0010;
+pub const ODS_COMBOBOXEDIT: UINT = 0x1000;
 
 // Hotkey modifiers
 pub const MOD_ALT_WIN: UINT = 0x0001;
@@ -167,18 +200,30 @@ pub const TPM_RETURNCMD: UINT = 0x0100;
 
 // GDI / Text
 pub const TRANSPARENT: i32 = 1;
+pub const OPAQUE: i32 = 2;
+pub const DT_LEFT: UINT = 0x0000;
 pub const DT_CENTER: UINT = 0x0001;
+pub const DT_RIGHT: UINT = 0x0002;
 pub const DT_VCENTER: UINT = 0x0004;
 pub const DT_SINGLELINE: UINT = 0x0020;
 pub const DT_NOPREFIX: UINT = 0x0800;
+pub const DT_END_ELLIPSIS: UINT = 0x8000;
 pub const FW_LIGHT: i32 = 300;
 pub const FW_NORMAL: i32 = 400;
+pub const FW_MEDIUM: i32 = 500;
 pub const FW_SEMIBOLD: i32 = 600;
+pub const FW_BOLD: i32 = 700;
 pub const DEFAULT_CHARSET: DWORD = 1;
 pub const CLEARTYPE_QUALITY: DWORD = 5;
 
 // DWM
+pub const DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1: DWORD = 19;
 pub const DWMWA_USE_IMMERSIVE_DARK_MODE: DWORD = 20;
+pub const DWMWA_WINDOW_CORNER_PREFERENCE: DWORD = 33;
+pub const DWMWA_BORDER_COLOR: DWORD = 34;
+pub const DWMWA_CAPTION_COLOR: DWORD = 35;
+pub const DWMWA_TEXT_COLOR: DWORD = 36;
+pub const DWMWCP_ROUND: DWORD = 2;
 
 // Monitor info
 pub const MONITORINFOF_PRIMARY: DWORD = 0x0000_0001;
@@ -197,6 +242,7 @@ pub const REG_SZ: DWORD = 1;
 pub const ERROR_ALREADY_EXISTS: DWORD = 183;
 
 // Window extra data
+pub const GWLP_WNDPROC: i32 = -4;
 pub const GWLP_USERDATA: i32 = -21;
 
 pub type WNDPROC = Option<unsafe extern "system" fn(HWND, UINT, WPARAM, LPARAM) -> LRESULT>;
@@ -237,7 +283,6 @@ pub struct WNDCLASSEXW {
 }
 
 #[repr(C)]
-#[derive(Default)]
 pub struct MSG {
     pub hwnd: HWND,
     pub message: UINT,
@@ -245,6 +290,19 @@ pub struct MSG {
     pub lParam: LPARAM,
     pub time: DWORD,
     pub pt: POINT,
+}
+
+impl Default for MSG {
+    fn default() -> Self {
+        Self {
+            hwnd: std::ptr::null_mut(),
+            message: 0,
+            wParam: 0,
+            lParam: 0,
+            time: 0,
+            pt: POINT::default(),
+        }
+    }
 }
 
 #[repr(C)]
@@ -380,6 +438,37 @@ pub struct BITMAPINFO {
     pub bmiColors: [u32; 1],
 }
 
+#[repr(C)]
+pub struct DRAWITEMSTRUCT {
+    pub CtlType: UINT,
+    pub CtlID: UINT,
+    pub itemID: UINT,
+    pub itemAction: UINT,
+    pub itemState: UINT,
+    pub hwndItem: HWND,
+    pub hDC: HDC,
+    pub rcItem: RECT,
+    pub itemData: usize,
+}
+
+#[repr(C)]
+pub struct MEASUREITEMSTRUCT {
+    pub CtlType: UINT,
+    pub CtlID: UINT,
+    pub itemID: UINT,
+    pub itemWidth: UINT,
+    pub itemHeight: UINT,
+    pub itemData: usize,
+}
+
+#[repr(C)]
+pub struct TRACKMOUSEEVENT {
+    pub cbSize: DWORD,
+    pub dwFlags: DWORD,
+    pub hwndTrack: HWND,
+    pub dwHoverTime: DWORD,
+}
+
 // GDI+
 #[repr(C)]
 pub struct GdiplusStartupInput {
@@ -389,11 +478,25 @@ pub struct GdiplusStartupInput {
     pub SuppressExternalCodecs: BOOL,
 }
 
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct GpPointF {
+    pub x: f32,
+    pub y: f32,
+}
+
 pub type GpGraphics = c_void;
 pub type GpImage = c_void;
 pub type GpSolidFill = c_void;
+pub type GpPen = c_void;
+pub type GpPath = c_void;
 pub type GpStatus = i32;
 pub const INTERPOLATION_MODE_HIGH_QUALITY_BICUBIC: i32 = 7;
+pub const SMOOTHING_MODE_ANTI_ALIAS: i32 = 4;
+pub const FILL_MODE_ALTERNATE: i32 = 0;
+pub const UNIT_PIXEL: i32 = 2;
+pub const LINE_CAP_ROUND: i32 = 2;
+pub const LINE_JOIN_ROUND: i32 = 2;
 
 #[inline]
 pub fn rgb(r: u8, g: u8, b: u8) -> COLORREF {
@@ -428,7 +531,31 @@ pub unsafe fn query_system_dpi() -> i32 {
     }
 }
 
-pub unsafe fn apply_dark_theme(hwnd: HWND) {
+/// Enables process-wide dark mode for Win32 menus, scrollbars, and dropdown popups
+/// on Windows 10 1903+ and Windows 11 via undocumented uxtheme ordinals 135/136.
+pub unsafe fn enable_app_dark_mode() {
+    let dll = wide("uxtheme.dll");
+    let hmod = LoadLibraryW(dll.as_ptr());
+    if hmod.is_null() {
+        return;
+    }
+    // SetPreferredAppMode(ForceDark = 2) -> ordinal 135
+    let p_set_mode = GetProcAddress(hmod, 135usize as *const i8);
+    if !p_set_mode.is_null() {
+        type SetPreferredAppModeFn = unsafe extern "system" fn(i32) -> i32;
+        let func: SetPreferredAppModeFn = std::mem::transmute(p_set_mode);
+        let _ = func(2);
+    }
+    // FlushMenuThemes() -> ordinal 136
+    let p_flush = GetProcAddress(hmod, 136usize as *const i8);
+    if !p_flush.is_null() {
+        type FlushMenuThemesFn = unsafe extern "system" fn();
+        let func: FlushMenuThemesFn = std::mem::transmute(p_flush);
+        func();
+    }
+}
+
+unsafe fn set_window_theme_named(hwnd: HWND, theme_name: &str) -> HRESULT {
     use std::sync::OnceLock;
     type SetWindowThemeFn = unsafe extern "system" fn(HWND, *const u16, *const u16) -> HRESULT;
     static FN_PTR: OnceLock<usize> = OnceLock::new();
@@ -445,18 +572,81 @@ pub unsafe fn apply_dark_theme(hwnd: HWND) {
 
     if addr != 0 {
         let func: SetWindowThemeFn = std::mem::transmute(addr);
-        let theme = wide("DarkMode_Explorer");
-        let _ = func(hwnd, theme.as_ptr(), std::ptr::null());
+        let theme = wide(theme_name);
+        return func(hwnd, theme.as_ptr(), std::ptr::null());
+    }
+    -1
+}
+
+pub unsafe fn apply_dark_theme(hwnd: HWND) {
+    let _ = set_window_theme_named(hwnd, "DarkMode_Explorer");
+}
+
+/// Applies the dark Common File Dialog theme (`DarkMode_CFD`) for comboboxes on Win10/11,
+/// falling back to `DarkMode_Explorer`.
+pub unsafe fn apply_dark_combobox_theme(hwnd: HWND) {
+    if set_window_theme_named(hwnd, "DarkMode_CFD") != 0 {
+        let _ = set_window_theme_named(hwnd, "DarkMode_Explorer");
     }
 }
 
-/// Generates a crisp 32x32 ARGB Veil crescent icon programmatically (no .rc toolchain needed).
-pub unsafe fn create_veil_icon(active: bool) -> HICON {
-    const SIZE: i32 = 32;
+/// Applies native Windows 10/11 dark titlebar, rounded corners, and custom caption/border colors.
+pub unsafe fn apply_dark_window_chrome(
+    hwnd: HWND,
+    caption_color: COLORREF,
+    border_color: COLORREF,
+    text_color: COLORREF,
+) {
+    let dark: BOOL = TRUE;
+    if DwmSetWindowAttribute(
+        hwnd,
+        DWMWA_USE_IMMERSIVE_DARK_MODE,
+        (&dark as *const BOOL) as *const c_void,
+        std::mem::size_of::<BOOL>() as DWORD,
+    ) != 0
+    {
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1,
+            (&dark as *const BOOL) as *const c_void,
+            std::mem::size_of::<BOOL>() as DWORD,
+        );
+    }
+
+    let corner = DWMWCP_ROUND;
+    let _ = DwmSetWindowAttribute(
+        hwnd,
+        DWMWA_WINDOW_CORNER_PREFERENCE,
+        (&corner as *const DWORD) as *const c_void,
+        std::mem::size_of::<DWORD>() as DWORD,
+    );
+    let _ = DwmSetWindowAttribute(
+        hwnd,
+        DWMWA_CAPTION_COLOR,
+        (&caption_color as *const COLORREF) as *const c_void,
+        std::mem::size_of::<COLORREF>() as DWORD,
+    );
+    let _ = DwmSetWindowAttribute(
+        hwnd,
+        DWMWA_BORDER_COLOR,
+        (&border_color as *const COLORREF) as *const c_void,
+        std::mem::size_of::<COLORREF>() as DWORD,
+    );
+    let _ = DwmSetWindowAttribute(
+        hwnd,
+        DWMWA_TEXT_COLOR,
+        (&text_color as *const COLORREF) as *const c_void,
+        std::mem::size_of::<COLORREF>() as DWORD,
+    );
+}
+
+/// Generates a crisp, 4x4 supersampled ARGB Veil crescent icon matching the macOS & web icon.
+pub unsafe fn create_veil_icon_sized(size: i32, active: bool) -> HICON {
+    let size = size.clamp(16, 128);
     let mut bmi: BITMAPINFO = std::mem::zeroed();
     bmi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as DWORD;
-    bmi.bmiHeader.biWidth = SIZE;
-    bmi.bmiHeader.biHeight = -SIZE; // top-down DIB
+    bmi.bmiHeader.biWidth = size;
+    bmi.bmiHeader.biHeight = -size; // top-down DIB
     bmi.bmiHeader.biPlanes = 1;
     bmi.bmiHeader.biBitCount = 32;
     bmi.bmiHeader.biCompression = BI_RGB;
@@ -474,68 +664,113 @@ pub unsafe fn create_veil_icon(active: bool) -> HICON {
     let _ = ReleaseDC(std::ptr::null_mut(), hdc);
 
     if hbm_color.is_null() || bits_ptr.is_null() {
-        return LoadIconW(std::ptr::null_mut(), 32512usize as *const u16);
+        return LoadIconW(std::ptr::null_mut(), IDC_ARROW_ID as *const u16);
     }
 
-    let pixels = std::slice::from_raw_parts_mut(bits_ptr as *mut u32, (SIZE * SIZE) as usize);
-    let s = SIZE as f32;
-    for y in 0..SIZE {
-        for x in 0..SIZE {
-            let fx = x as f32 + 0.5;
-            let fy = y as f32 + 0.5;
+    let pixels = std::slice::from_raw_parts_mut(bits_ptr as *mut u32, (size * size) as usize);
+    let sf = size as f32;
+    let inset = 0.05f32;
+    let half_extent = 0.5 - inset;
+    let corner_r = (1.0 - inset * 2.0) * 0.225;
+    let stroke_w = (1.15 / sf).max(0.018);
 
-            // Rounded square background (margin 2px, corner radius 7px)
-            let dx = (fx - s * 0.5).abs() - (s * 0.5 - 2.0 - 7.0);
-            let dy = (fy - s * 0.5).abs() - (s * 0.5 - 2.0 - 7.0);
-            let dist = dx.max(0.0).hypot(dy.max(0.0)) + dx.max(dy).min(0.0) - 7.0;
-            if dist > 0.5 {
-                pixels[(y * SIZE + x) as usize] = 0;
-                continue;
-            }
+    for y in 0..size {
+        for x in 0..size {
+            let mut acc_r = 0.0f32;
+            let mut acc_g = 0.0f32;
+            let mut acc_b = 0.0f32;
+            let mut acc_a = 0.0f32;
 
-            let alpha_edge = (0.5 - dist).clamp(0.0, 1.0);
-            let mut r = if active { 22.0f32 } else { 15.0 };
-            let mut g = if active { 26.0f32 } else { 19.0 };
-            let mut b = if active { 42.0f32 } else { 30.0 };
+            for sy in 0..4 {
+                for sx in 0..4 {
+                    let u = (x as f32 + (sx as f32 + 0.5) * 0.25) / sf;
+                    let v = (y as f32 + (sy as f32 + 0.5) * 0.25) / sf;
 
-            // Subtle border ring
-            if dist > -1.3 {
-                if active {
-                    r = 245.0;
-                    g = 158.0;
-                    b = 11.0;
-                } else {
-                    r = 92.0;
-                    g = 112.0;
-                    b = 148.0;
-                }
-            } else {
-                // Crescent moon centered at (16, 16)
-                let d_outer = (fx - 15.5).hypot(fy - 16.0);
-                let d_inner = (fx - 19.2).hypot(fy - 14.3);
-                if d_outer <= 7.8 && d_inner >= 6.6 {
-                    if active {
-                        r = 251.0;
-                        g = 191.0;
-                        b = 36.0;
-                    } else {
-                        r = 236.0;
-                        g = 242.0;
-                        b = 252.0;
+                    let qx = (u - 0.5).abs() - (half_extent - corner_r);
+                    let qy = (v - 0.5).abs() - (half_extent - corner_r);
+                    let sd = qx.max(0.0).hypot(qy.max(0.0)) + qx.max(qy).min(0.0) - corner_r;
+                    if sd > 0.0 {
+                        continue;
                     }
+
+                    // Vertical dark navy card gradient (#1c2133 -> #0a0d14)
+                    let t = ((v - inset) / (1.0 - inset * 2.0)).clamp(0.0, 1.0);
+                    let mut r = 28.0 + (10.0 - 28.0) * t;
+                    let mut g = 33.0 + (13.0 - 33.0) * t;
+                    let mut b = 51.0 + (20.0 - 51.0) * t;
+
+                    // Radial glow behind the crescent (blue when idle, warm amber when active)
+                    let dist_c = (u - 0.5).hypot(v - 0.5);
+                    let halo_falloff = 1.0 - ((dist_c - 0.14) / (0.42 - 0.14)).clamp(0.0, 1.0);
+                    if active {
+                        let halo_t = halo_falloff * 0.38;
+                        r += (245.0 - r) * halo_t;
+                        g += (158.0 - g) * halo_t;
+                        b += (11.0 - b) * halo_t;
+                    } else {
+                        let halo_t = halo_falloff * 0.34;
+                        r += (115.0 - r) * halo_t;
+                        g += (158.0 - g) * halo_t;
+                        b += (250.0 - b) * halo_t;
+                    }
+
+                    // Outer luminous crescent disc
+                    if dist_c <= 0.255 {
+                        if active {
+                            r += (251.0 - r) * 0.96;
+                            g += (191.0 - g) * 0.96;
+                            b += (36.0 - b) * 0.96;
+                        } else {
+                            r += (235.0 - r) * 0.95;
+                            g += (242.0 - g) * 0.95;
+                            b += (255.0 - b) * 0.95;
+                        }
+                    }
+
+                    // Inner eclipse shadow disc
+                    let dist_s = (u - 0.575).hypot(v - 0.455);
+                    if dist_s <= 0.228 {
+                        r = 13.0;
+                        g = 15.0;
+                        b = 26.0;
+                    }
+
+                    // Crisp outer border rim
+                    if sd > -stroke_w {
+                        if active {
+                            r += (245.0 - r) * 0.65;
+                            g += (158.0 - g) * 0.65;
+                            b += (11.0 - b) * 0.65;
+                        } else {
+                            r += (255.0 - r) * 0.20;
+                            g += (255.0 - g) * 0.20;
+                            b += (255.0 - b) * 0.20;
+                        }
+                    }
+
+                    acc_r += r;
+                    acc_g += g;
+                    acc_b += b;
+                    acc_a += 1.0;
                 }
             }
 
-            let a = (alpha_edge * 255.0).round() as u32;
-            let ri = ((r * alpha_edge).round() as u32).min(255);
-            let gi = ((g * alpha_edge).round() as u32).min(255);
-            let bi = ((b * alpha_edge).round() as u32).min(255);
-            pixels[(y * SIZE + x) as usize] = (a << 24) | (ri << 16) | (gi << 8) | bi;
+            if acc_a > 0.0 {
+                let cov = (acc_a / 16.0).clamp(0.0, 1.0);
+                let a = (cov * 255.0).round() as u32;
+                let ri = (((acc_r / acc_a) * cov).round() as u32).min(255);
+                let gi = (((acc_g / acc_a) * cov).round() as u32).min(255);
+                let bi = (((acc_b / acc_a) * cov).round() as u32).min(255);
+                pixels[(y * size + x) as usize] = (a << 24) | (ri << 16) | (gi << 8) | bi;
+            } else {
+                pixels[(y * size + x) as usize] = 0;
+            }
         }
     }
 
-    let mask_bytes = [0u8; (SIZE * SIZE / 8) as usize];
-    let hbm_mask = CreateBitmap(SIZE, SIZE, 1, 1, mask_bytes.as_ptr() as *const c_void);
+    let mask_stride = ((size as usize).div_ceil(32)) * 4;
+    let mask_bytes = vec![0u8; mask_stride * (size as usize)];
+    let hbm_mask = CreateBitmap(size, size, 1, 1, mask_bytes.as_ptr() as *const c_void);
 
     let icon_info = ICONINFO {
         fIcon: TRUE,
@@ -551,10 +786,82 @@ pub unsafe fn create_veil_icon(active: bool) -> HICON {
     }
 
     if hicon.is_null() {
-        LoadIconW(std::ptr::null_mut(), 32512usize as *const u16)
+        LoadIconW(std::ptr::null_mut(), IDC_ARROW_ID as *const u16)
     } else {
         hicon
     }
+}
+
+pub unsafe fn create_veil_icon(active: bool) -> HICON {
+    let sm = GetSystemMetrics(SM_CXICON);
+    let sz = if sm >= 16 { sm } else { 32 };
+    create_veil_icon_sized(sz, active)
+}
+
+/// Builds a GDI+ rounded-rectangle `GpPath`. Caller must dispose via `GdipDeletePath`.
+pub unsafe fn gdip_create_round_rect_path(
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    radius: f32,
+) -> *mut GpPath {
+    let mut path: *mut GpPath = std::ptr::null_mut();
+    if GdipCreatePath(FILL_MODE_ALTERNATE, &mut path) != 0 || path.is_null() {
+        return std::ptr::null_mut();
+    }
+    let r = radius.min(w * 0.5).min(h * 0.5).max(0.5);
+    let d = r * 2.0;
+    let _ = GdipAddPathArc(path, x, y, d, d, 180.0, 90.0);
+    let _ = GdipAddPathArc(path, x + w - d, y, d, d, 270.0, 90.0);
+    let _ = GdipAddPathArc(path, x + w - d, y + h - d, d, d, 0.0, 90.0);
+    let _ = GdipAddPathArc(path, x, y + h - d, d, d, 90.0, 90.0);
+    let _ = GdipClosePathFigure(path);
+    path
+}
+
+pub unsafe fn gdip_fill_round_rect(
+    graphics: *mut GpGraphics,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    radius: f32,
+    color: u32,
+) {
+    let path = gdip_create_round_rect_path(x, y, w, h, radius);
+    if path.is_null() {
+        return;
+    }
+    let mut brush: *mut GpSolidFill = std::ptr::null_mut();
+    if GdipCreateSolidFill(color, &mut brush) == 0 && !brush.is_null() {
+        let _ = GdipFillPath(graphics, brush, path);
+        let _ = GdipDeleteBrush(brush);
+    }
+    let _ = GdipDeletePath(path);
+}
+
+#[allow(clippy::too_many_arguments)]
+pub unsafe fn gdip_stroke_round_rect(
+    graphics: *mut GpGraphics,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    radius: f32,
+    color: u32,
+    stroke_width: f32,
+) {
+    let path = gdip_create_round_rect_path(x, y, w, h, radius);
+    if path.is_null() {
+        return;
+    }
+    let mut pen: *mut GpPen = std::ptr::null_mut();
+    if GdipCreatePen1(color, stroke_width, UNIT_PIXEL, &mut pen) == 0 && !pen.is_null() {
+        let _ = GdipDrawPath(graphics, pen, path);
+        let _ = GdipDeletePen(pen);
+    }
+    let _ = GdipDeletePath(path);
 }
 
 #[link(name = "user32")]
@@ -647,7 +954,37 @@ extern "system" {
     pub fn GetWindowTextW(hWnd: HWND, lpString: *mut u16, nMaxCount: i32) -> i32;
     pub fn GetDlgItem(hDlg: HWND, nIDDlgItem: i32) -> HWND;
     pub fn EnableWindow(hWnd: HWND, bEnable: BOOL) -> BOOL;
+    pub fn IsWindowEnabled(hWnd: HWND) -> BOOL;
     pub fn SetProcessDPIAware() -> BOOL;
+    pub fn AdjustWindowRectEx(lpRect: *mut RECT, dwStyle: DWORD, bMenu: BOOL, dwExStyle: DWORD) -> BOOL;
+    pub fn SystemParametersInfoW(
+        uiAction: UINT,
+        uiParam: UINT,
+        pvParam: *mut c_void,
+        fWinIni: UINT,
+    ) -> BOOL;
+    pub fn GetSystemMetrics(nIndex: i32) -> i32;
+    pub fn DrawIconEx(
+        hdc: HDC,
+        xLeft: i32,
+        yTop: i32,
+        hIcon: HICON,
+        cxWidth: i32,
+        cyWidth: i32,
+        istepIfAniCur: UINT,
+        hbrFlickerFreeDraw: HBRUSH,
+        diFlags: UINT,
+    ) -> BOOL;
+    pub fn CallWindowProcW(
+        lpPrevWndFunc: WNDPROC,
+        hWnd: HWND,
+        Msg: UINT,
+        wParam: WPARAM,
+        lParam: LPARAM,
+    ) -> LRESULT;
+    pub fn TrackMouseEvent(lpEventTrack: *mut TRACKMOUSEEVENT) -> BOOL;
+    pub fn GetParent(hWnd: HWND) -> HWND;
+    pub fn GetDlgCtrlID(hWnd: HWND) -> i32;
 }
 
 #[link(name = "gdi32")]
@@ -655,6 +992,20 @@ extern "system" {
     pub fn CreateSolidBrush(color: COLORREF) -> HBRUSH;
     pub fn DeleteObject(ho: HGDIOBJ) -> BOOL;
     pub fn GetDeviceCaps(hdc: HDC, index: i32) -> i32;
+    pub fn CreateCompatibleDC(hdc: HDC) -> HDC;
+    pub fn DeleteDC(hdc: HDC) -> BOOL;
+    pub fn CreateCompatibleBitmap(hdc: HDC, cx: i32, cy: i32) -> HBITMAP;
+    pub fn BitBlt(
+        hdc: HDC,
+        x: i32,
+        y: i32,
+        cx: i32,
+        cy: i32,
+        hdcSrc: HDC,
+        x1: i32,
+        y1: i32,
+        rop: DWORD,
+    ) -> BOOL;
     pub fn CreateDIBSection(
         hdc: HDC,
         pbmi: *const BITMAPINFO,
@@ -688,6 +1039,7 @@ extern "system" {
     ) -> HFONT;
     pub fn SelectObject(hdc: HDC, h: HGDIOBJ) -> HGDIOBJ;
     pub fn SetBkMode(hdc: HDC, mode: i32) -> i32;
+    pub fn SetBkColor(hdc: HDC, color: COLORREF) -> COLORREF;
     pub fn SetTextColor(hdc: HDC, color: COLORREF) -> COLORREF;
 }
 
@@ -702,6 +1054,7 @@ extern "system" {
     pub fn GdipCreateFromHDC(hdc: HDC, graphics: *mut *mut GpGraphics) -> GpStatus;
     pub fn GdipDeleteGraphics(graphics: *mut GpGraphics) -> GpStatus;
     pub fn GdipSetInterpolationMode(graphics: *mut GpGraphics, mode: i32) -> GpStatus;
+    pub fn GdipSetSmoothingMode(graphics: *mut GpGraphics, smoothingMode: i32) -> GpStatus;
     pub fn GdipLoadImageFromFile(filename: *const u16, image: *mut *mut GpImage) -> GpStatus;
     pub fn GdipDisposeImage(image: *mut GpImage) -> GpStatus;
     pub fn GdipGetImageWidth(image: *mut GpImage, width: *mut u32) -> GpStatus;
@@ -724,6 +1077,59 @@ extern "system" {
         height: i32,
     ) -> GpStatus;
     pub fn GdipDeleteBrush(brush: *mut GpSolidFill) -> GpStatus;
+    pub fn GdipCreatePen1(color: u32, width: f32, unit: i32, pen: *mut *mut GpPen) -> GpStatus;
+    pub fn GdipDeletePen(pen: *mut GpPen) -> GpStatus;
+    pub fn GdipSetPenStartCap(pen: *mut GpPen, startCap: i32) -> GpStatus;
+    pub fn GdipSetPenEndCap(pen: *mut GpPen, endCap: i32) -> GpStatus;
+    pub fn GdipSetPenLineJoin(pen: *mut GpPen, lineJoin: i32) -> GpStatus;
+    pub fn GdipCreatePath(brushMode: i32, path: *mut *mut GpPath) -> GpStatus;
+    pub fn GdipDeletePath(path: *mut GpPath) -> GpStatus;
+    pub fn GdipAddPathArc(
+        path: *mut GpPath,
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+        startAngle: f32,
+        sweepAngle: f32,
+    ) -> GpStatus;
+    pub fn GdipClosePathFigure(path: *mut GpPath) -> GpStatus;
+    pub fn GdipFillPath(
+        graphics: *mut GpGraphics,
+        brush: *mut GpSolidFill,
+        path: *mut GpPath,
+    ) -> GpStatus;
+    pub fn GdipDrawPath(graphics: *mut GpGraphics, pen: *mut GpPen, path: *mut GpPath) -> GpStatus;
+    pub fn GdipFillEllipse(
+        graphics: *mut GpGraphics,
+        brush: *mut GpSolidFill,
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+    ) -> GpStatus;
+    pub fn GdipDrawEllipse(
+        graphics: *mut GpGraphics,
+        pen: *mut GpPen,
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+    ) -> GpStatus;
+    pub fn GdipDrawLines(
+        graphics: *mut GpGraphics,
+        pen: *mut GpPen,
+        points: *const GpPointF,
+        count: i32,
+    ) -> GpStatus;
+    pub fn GdipDrawLine(
+        graphics: *mut GpGraphics,
+        pen: *mut GpPen,
+        x1: f32,
+        y1: f32,
+        x2: f32,
+        y2: f32,
+    ) -> GpStatus;
 }
 
 #[link(name = "shell32")]
