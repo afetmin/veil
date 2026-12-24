@@ -1,6 +1,6 @@
 [package]
 name = "veil-win"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2021"
 description = "Native Windows stealth screen veil built with pure Rust and Win32/GDI+/DWM/DXVA2"
 

@@ -46,7 +46,7 @@ final class SettingsNavigation: ObservableObject {
 
 private enum AppVersion {
     static let displayString: String = {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.2"
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.3"
         return "Veil \(version)"
     }()
 }
